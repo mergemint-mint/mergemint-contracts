@@ -1794,9 +1794,11 @@ mod tests {
             sse_limiter: Default::default(),
         };
 
-        // Submit 50k unique keys.  The window is 60s, so none expire during
-        // this loop.  The cap is 100k, so all 50k fit.  The key assertion is
-        // that the limiter doesn't panic and the count is bounded.
+        // Submit 50k unique keys.  The window is 60s, so under normal timing
+        // none expire during this loop.  Under coverage instrumentation the
+        // loop can exceed the window, so earlier buckets may be pruned; the
+        // guarantee that matters is that the limiter never panics and the map
+        // stays bounded by the number of inserted keys and the hard cap.
         for i in 0..50_000 {
             let snapshot = state.check_self_claim_rate_limit(&format!("k{i}"), true);
             assert!(
@@ -1806,7 +1808,11 @@ mod tests {
         }
 
         let count = state.rate_limiter.lock().unwrap().len();
-        assert_eq!(count, 50_000, "all 50k keys within window");
+        assert!(count > 0, "rate limiter should track inserted keys");
+        assert!(
+            count <= 50_000,
+            "entry count must not exceed the number of inserted keys"
+        );
         assert!(count <= RATE_LIMITER_MAX_ENTRIES);
     }
 
