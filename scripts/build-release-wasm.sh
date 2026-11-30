@@ -8,8 +8,8 @@
 #   - toolchain pinned by rust-toolchain.toml (no +toolchain override)
 #   - dependencies pinned by Cargo.lock (--locked)
 #   - size-optimized `release` profile from Cargo.toml (opt-level "z", LTO,
-#     symbols stripped), target wasm32v1-none — the same file deploy-testnet.yml
-#     deploys
+#     symbols stripped), built through `stellar contract build` for the
+#     wasm32v1-none target — the same file deploy-testnet.yml deploys
 #   - a fresh target directory, so no stale artifacts leak in
 #
 # Writes to OUT_DIR (default: dist/):
@@ -40,9 +40,11 @@ BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
 echo "Toolchain: $(rustc --version)"
-# Clear RUSTFLAGS so local cargo config or env cannot change the output bytes.
-RUSTFLAGS="" CARGO_ENCODED_RUSTFLAGS="" \
-  cargo build --locked --release --target "$TARGET" --target-dir "$BUILD_DIR"
+# Clear RUSTFLAGS so local cargo config or env cannot change the output bytes,
+# and let the Stellar CLI apply its reproducible-build path remapping.
+env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS \
+  CARGO_TARGET_DIR="$BUILD_DIR" \
+  stellar contract build --locked
 
 mkdir -p "$OUT_DIR"
 cp "$BUILD_DIR/$TARGET/release/mergemint_contracts.wasm" "$OUT_DIR/$NAME"

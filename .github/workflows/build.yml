@@ -57,7 +57,10 @@ jobs:
         run: cargo install stellar-cli --version 25.2.0 --locked
 
       - name: Build WASM
-        run: cargo build --release --target wasm32v1-none
+        # soroban-sdk v29 requires the Stellar CLI build system so the contract
+        # spec is shaken correctly; a plain cargo build fails with an explicit
+        # "requires stellar-cli v25.2.0+" error.
+        run: stellar contract build --locked
 
       - name: Measure WASM size against baseline
         id: size

@@ -45,7 +45,9 @@ export const TESTNET: Omit<NetworkConfig, "contractId"> = {
 };
 
 export const MAINNET: Omit<NetworkConfig, "contractId"> = {
-  rpcUrl: "https://mainnet.stellar.validationcloud.io/v1/XCa...",
+  // Public, keyless Stellar mainnet Soroban RPC endpoint. Replace with an
+  // endpoint you operate/trust for production use.
+  rpcUrl: "https://mainnet.sorobanrpc.com",
   networkPassphrase: Networks.PUBLIC,
 };
 
@@ -104,28 +106,27 @@ function vecAddressToScVal(addresses: string[]): xdr.ScVal {
   );
 }
 
-function optionVecAddressToScVal(addresses: string[] | undefined): xdr.ScVal {
-  if (!addresses || addresses.length === 0) {
+/**
+ * Encodes `Option<Vec<Address>>` as a Soroban `ScVal`: `None` is `scvVoid`
+ * and `Some` is the bare vector (a `Some(...)` map would be a struct, not an
+ * option). An empty vector is a valid `Some`, not `None`.
+ */
+export function optionVecAddressToScVal(addresses: string[] | null | undefined): xdr.ScVal {
+  if (!addresses) {
     return xdr.ScVal.scvVoid();
   }
-  return xdr.ScVal.scvMap([
-    new xdr.ScMapEntry({
-      key: nativeToScVal("Some", { type: "symbol" }),
-      val: vecAddressToScVal(addresses),
-    }),
-  ]);
+  return vecAddressToScVal(addresses);
 }
 
-function optionU32ToScVal(value: number | null): xdr.ScVal {
-  if (value === null) {
+/**
+ * Encodes `Option<u32>` as a Soroban `ScVal`: `None` is `scvVoid` and `Some`
+ * is the bare `u32` ScVal.
+ */
+export function optionU32ToScVal(value: number | null | undefined): xdr.ScVal {
+  if (value === null || value === undefined) {
     return xdr.ScVal.scvVoid();
   }
-  return xdr.ScVal.scvMap([
-    new xdr.ScMapEntry({
-      key: nativeToScVal("Some", { type: "symbol" }),
-      val: u32ToScVal(value),
-    }),
-  ]);
+  return u32ToScVal(value);
 }
 
 function milestoneToScVal(ms: { description: string; reward: bigint; completed: boolean }): xdr.ScVal {

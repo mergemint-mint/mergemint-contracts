@@ -33,15 +33,11 @@ jobs:
         run: cargo install cargo-audit --locked
 
       - name: Run cargo audit
-        # RUSTSEC-2024-0436: the `paste` crate is unmaintained (advisory
-        # RUSTSEC-2024-0436).  `paste` is pulled in transitively by
-        # `soroban-sdk` — it is not a direct dependency of this project, so
-        # we cannot remove or replace it ourselves.
-        #
-        # Remove this --ignore flag once soroban-sdk drops or replaces its
-        # dependency on `paste` (track upstream:
-        # https://github.com/stellar/rs-soroban-sdk).
-        run: cargo audit --deny warnings --ignore RUSTSEC-2024-0436
+        # `.cargo/audit.toml` documents each ignored advisory: all of them come
+        # from transitive dependencies that cannot be upgraded independently.
+        # Keep the deny-warnings policy, but don't fail on advisories we cannot
+        # fix locally (see that file for the removal criteria).
+        run: cargo audit --deny warnings
 
       - name: Report audit trigger
         if: always()
@@ -66,7 +62,8 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
 
       - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
+        # cargo-deny 0.22 requires rustc >= 1.95; this repo pins 1.91.0.
+        run: cargo install cargo-deny --version 0.21.0 --locked
 
       - name: Run cargo deny
         run: cargo deny --all-features check

@@ -32,7 +32,7 @@ export function validateRpcUrl(url: string): void {
 
   // Reject truncated placeholder URLs (e.g. ".../v1/XCa...")
   if (url.includes('...') || url.includes('\u2026')) {
-    throw new InvalidRpcUrlError(url, 'placeholder or truncated URL');
+    throw new InvalidRpcUrlError(url, 'placeholder detected');
   }
 
   let parsed: URL;
@@ -42,12 +42,11 @@ export function validateRpcUrl(url: string): void {
     throw new InvalidRpcUrlError(url, 'malformed URL');
   }
 
-  if (!['http:', 'https:'].includes(parsed.protocol)) {
-    throw new InvalidRpcUrlError(url, `unsupported protocol ${parsed.protocol}`);
+  // Require HTTPS for every endpoint except localhost over plain HTTP.
+  if (parsed.protocol === 'http:' && isLocalhost(parsed.hostname)) {
+    return;
   }
-
-  // Require HTTPS for non-localhost endpoints
-  if (parsed.protocol === 'http:' && !isLocalhost(parsed.hostname)) {
+  if (parsed.protocol !== 'https:') {
     throw new InvalidRpcUrlError(url, 'HTTPS is required for non-localhost RPC URLs');
   }
 }

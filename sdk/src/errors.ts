@@ -126,6 +126,430 @@ export class SubmissionNotFoundError extends ContractError {
   }
 }
 
+/** Thrown when the contract reports `ContractPaused`. */
+export class ContractPausedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Contract paused.", "CONTRACT_PAUSED", rawMessage, details);
+    this.name = "ContractPausedError";
+    Object.setPrototypeOf(this, ContractPausedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `AlreadyInitialized`. */
+export class AlreadyInitializedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Already initialized.", "ALREADY_INITIALIZED", rawMessage, details);
+    this.name = "AlreadyInitializedError";
+    Object.setPrototypeOf(this, AlreadyInitializedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `NotInitialized`. */
+export class NotInitializedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Not initialized.", "NOT_INITIALIZED", rawMessage, details);
+    this.name = "NotInitializedError";
+    Object.setPrototypeOf(this, NotInitializedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `NotPendingAdmin`. */
+export class NotPendingAdminError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Not pending admin.", "NOT_PENDING_ADMIN", rawMessage, details);
+    this.name = "NotPendingAdminError";
+    Object.setPrototypeOf(this, NotPendingAdminError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `NotPendingOwner`. */
+export class NotPendingOwnerError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Not pending owner.", "NOT_PENDING_OWNER", rawMessage, details);
+    this.name = "NotPendingOwnerError";
+    Object.setPrototypeOf(this, NotPendingOwnerError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `OwnerCannotBeAssignee`. */
+export class OwnerCannotBeAssigneeError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Owner cannot be assignee.", "OWNER_CANNOT_BE_ASSIGNEE", rawMessage, details);
+    this.name = "OwnerCannotBeAssigneeError";
+    Object.setPrototypeOf(this, OwnerCannotBeAssigneeError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `BountyNotOpen`. */
+export class BountyNotOpenError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Bounty not open.", "BOUNTY_NOT_OPEN", rawMessage, details);
+    this.name = "BountyNotOpenError";
+    Object.setPrototypeOf(this, BountyNotOpenError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `BountyAlreadyClaimed`. */
+export class BountyAlreadyClaimedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Bounty already claimed.", "BOUNTY_ALREADY_CLAIMED", rawMessage, details);
+    this.name = "BountyAlreadyClaimedError";
+    Object.setPrototypeOf(this, BountyAlreadyClaimedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `BountyAlreadyCompleted`. */
+export class BountyAlreadyCompletedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Bounty already completed.", "BOUNTY_ALREADY_COMPLETED", rawMessage, details);
+    this.name = "BountyAlreadyCompletedError";
+    Object.setPrototypeOf(this, BountyAlreadyCompletedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `BountyExpired`. */
+export class BountyExpiredError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Bounty expired.", "BOUNTY_EXPIRED", rawMessage, details);
+    this.name = "BountyExpiredError";
+    Object.setPrototypeOf(this, BountyExpiredError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `BountyNotExpired`. */
+export class BountyNotExpiredError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Bounty not expired.", "BOUNTY_NOT_EXPIRED", rawMessage, details);
+    this.name = "BountyNotExpiredError";
+    Object.setPrototypeOf(this, BountyNotExpiredError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `BountyCancelled`. */
+export class BountyCancelledError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Bounty cancelled.", "BOUNTY_CANCELLED", rawMessage, details);
+    this.name = "BountyCancelledError";
+    Object.setPrototypeOf(this, BountyCancelledError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `SubmissionAlreadyExists`. */
+export class SubmissionAlreadyExistsError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Submission already exists.", "SUBMISSION_ALREADY_EXISTS", rawMessage, details);
+    this.name = "SubmissionAlreadyExistsError";
+    Object.setPrototypeOf(this, SubmissionAlreadyExistsError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `SubmissionRejected`. */
+export class SubmissionRejectedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Submission rejected.", "SUBMISSION_REJECTED", rawMessage, details);
+    this.name = "SubmissionRejectedError";
+    Object.setPrototypeOf(this, SubmissionRejectedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `MilestoneDeadlinePassed`. */
+export class MilestoneDeadlinePassedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Milestone deadline passed.", "MILESTONE_DEADLINE_PASSED", rawMessage, details);
+    this.name = "MilestoneDeadlinePassedError";
+    Object.setPrototypeOf(this, MilestoneDeadlinePassedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `MilestoneDeadlineNotPassed`. */
+export class MilestoneDeadlineNotPassedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Milestone deadline not passed.", "MILESTONE_DEADLINE_NOT_PASSED", rawMessage, details);
+    this.name = "MilestoneDeadlineNotPassedError";
+    Object.setPrototypeOf(this, MilestoneDeadlineNotPassedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `RewardTokenNotAllowed`. */
+export class RewardTokenNotAllowedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Reward token not allowed.", "REWARD_TOKEN_NOT_ALLOWED", rawMessage, details);
+    this.name = "RewardTokenNotAllowedError";
+    Object.setPrototypeOf(this, RewardTokenNotAllowedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `ClaimCooldownActive`. */
+export class ClaimCooldownActiveError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Claim cooldown active.", "CLAIM_COOLDOWN_ACTIVE", rawMessage, details);
+    this.name = "ClaimCooldownActiveError";
+    Object.setPrototypeOf(this, ClaimCooldownActiveError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `NothingToClaim`. */
+export class NothingToClaimError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Nothing to claim.", "NOTHING_TO_CLAIM", rawMessage, details);
+    this.name = "NothingToClaimError";
+    Object.setPrototypeOf(this, NothingToClaimError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InsufficientRewardPool`. */
+export class InsufficientRewardPoolError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Insufficient reward pool.", "INSUFFICIENT_REWARD_POOL", rawMessage, details);
+    this.name = "InsufficientRewardPoolError";
+    Object.setPrototypeOf(this, InsufficientRewardPoolError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `RewardAlreadyClaimed`. */
+export class RewardAlreadyClaimedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Reward already claimed.", "REWARD_ALREADY_CLAIMED", rawMessage, details);
+    this.name = "RewardAlreadyClaimedError";
+    Object.setPrototypeOf(this, RewardAlreadyClaimedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `AppealWindowClosed`. */
+export class AppealWindowClosedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Appeal window closed.", "APPEAL_WINDOW_CLOSED", rawMessage, details);
+    this.name = "AppealWindowClosedError";
+    Object.setPrototypeOf(this, AppealWindowClosedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `AppealAlreadyFiled`. */
+export class AppealAlreadyFiledError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Appeal already filed.", "APPEAL_ALREADY_FILED", rawMessage, details);
+    this.name = "AppealAlreadyFiledError";
+    Object.setPrototypeOf(this, AppealAlreadyFiledError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `AppealNotResolved`. */
+export class AppealNotResolvedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Appeal not resolved.", "APPEAL_NOT_RESOLVED", rawMessage, details);
+    this.name = "AppealNotResolvedError";
+    Object.setPrototypeOf(this, AppealNotResolvedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InsufficientFunds`. */
+export class InsufficientFundsError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Insufficient funds.", "INSUFFICIENT_FUNDS", rawMessage, details);
+    this.name = "InsufficientFundsError";
+    Object.setPrototypeOf(this, InsufficientFundsError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidAmount`. */
+export class InvalidAmountError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid amount.", "INVALID_AMOUNT", rawMessage, details);
+    this.name = "InvalidAmountError";
+    Object.setPrototypeOf(this, InvalidAmountError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `AmountTooLarge`. */
+export class AmountTooLargeError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Amount too large.", "AMOUNT_TOO_LARGE", rawMessage, details);
+    this.name = "AmountTooLargeError";
+    Object.setPrototypeOf(this, AmountTooLargeError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `EscrowLocked`. */
+export class EscrowLockedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Escrow locked.", "ESCROW_LOCKED", rawMessage, details);
+    this.name = "EscrowLockedError";
+    Object.setPrototypeOf(this, EscrowLockedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `EscrowAlreadyReleased`. */
+export class EscrowAlreadyReleasedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Escrow already released.", "ESCROW_ALREADY_RELEASED", rawMessage, details);
+    this.name = "EscrowAlreadyReleasedError";
+    Object.setPrototypeOf(this, EscrowAlreadyReleasedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `ContributorAlreadyRegistered`. */
+export class ContributorAlreadyRegisteredError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Contributor already registered.", "CONTRIBUTOR_ALREADY_REGISTERED", rawMessage, details);
+    this.name = "ContributorAlreadyRegisteredError";
+    Object.setPrototypeOf(this, ContributorAlreadyRegisteredError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `ContributorNotRegistered`. */
+export class ContributorNotRegisteredError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Contributor not registered.", "CONTRIBUTOR_NOT_REGISTERED", rawMessage, details);
+    this.name = "ContributorNotRegisteredError";
+    Object.setPrototypeOf(this, ContributorNotRegisteredError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `ContributorSuspended`. */
+export class ContributorSuspendedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Contributor suspended.", "CONTRIBUTOR_SUSPENDED", rawMessage, details);
+    this.name = "ContributorSuspendedError";
+    Object.setPrototypeOf(this, ContributorSuspendedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `CorruptedIndex`. */
+export class CorruptedIndexError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Corrupted index.", "CORRUPTED_INDEX", rawMessage, details);
+    this.name = "CorruptedIndexError";
+    Object.setPrototypeOf(this, CorruptedIndexError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `IndexOutOfBounds`. */
+export class IndexOutOfBoundsError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Index out of bounds.", "INDEX_OUT_OF_BOUNDS", rawMessage, details);
+    this.name = "IndexOutOfBoundsError";
+    Object.setPrototypeOf(this, IndexOutOfBoundsError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `StorageFull`. */
+export class StorageFullError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Storage full.", "STORAGE_FULL", rawMessage, details);
+    this.name = "StorageFullError";
+    Object.setPrototypeOf(this, StorageFullError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `StorageKeyMissing`. */
+export class StorageKeyMissingError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Storage key missing.", "STORAGE_KEY_MISSING", rawMessage, details);
+    this.name = "StorageKeyMissingError";
+    Object.setPrototypeOf(this, StorageKeyMissingError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidDeadline`. */
+export class InvalidDeadlineError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid deadline.", "INVALID_DEADLINE", rawMessage, details);
+    this.name = "InvalidDeadlineError";
+    Object.setPrototypeOf(this, InvalidDeadlineError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidTitle`. */
+export class InvalidTitleError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid title.", "INVALID_TITLE", rawMessage, details);
+    this.name = "InvalidTitleError";
+    Object.setPrototypeOf(this, InvalidTitleError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidDescription`. */
+export class InvalidDescriptionError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid description.", "INVALID_DESCRIPTION", rawMessage, details);
+    this.name = "InvalidDescriptionError";
+    Object.setPrototypeOf(this, InvalidDescriptionError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidToken`. */
+export class InvalidTokenError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid token.", "INVALID_TOKEN", rawMessage, details);
+    this.name = "InvalidTokenError";
+    Object.setPrototypeOf(this, InvalidTokenError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidState`. */
+export class InvalidStateError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid state.", "INVALID_STATE", rawMessage, details);
+    this.name = "InvalidStateError";
+    Object.setPrototypeOf(this, InvalidStateError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `InvalidMilestone`. */
+export class InvalidMilestoneError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Invalid milestone.", "INVALID_MILESTONE", rawMessage, details);
+    this.name = "InvalidMilestoneError";
+    Object.setPrototypeOf(this, InvalidMilestoneError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `RateLimitExceeded`. */
+export class RateLimitExceededError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Rate limit exceeded.", "RATE_LIMIT_EXCEEDED", rawMessage, details);
+    this.name = "RateLimitExceededError";
+    Object.setPrototypeOf(this, RateLimitExceededError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `OperationNotAllowed`. */
+export class OperationNotAllowedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Operation not allowed.", "OPERATION_NOT_ALLOWED", rawMessage, details);
+    this.name = "OperationNotAllowedError";
+    Object.setPrototypeOf(this, OperationNotAllowedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `AlreadyProcessed`. */
+export class AlreadyProcessedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Already processed.", "ALREADY_PROCESSED", rawMessage, details);
+    this.name = "AlreadyProcessedError";
+    Object.setPrototypeOf(this, AlreadyProcessedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `NotProcessed`. */
+export class NotProcessedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Not processed.", "NOT_PROCESSED", rawMessage, details);
+    this.name = "NotProcessedError";
+    Object.setPrototypeOf(this, NotProcessedError.prototype);
+  }
+}
+
+/** Thrown when the contract reports `UpgradeNotAllowed`. */
+export class UpgradeNotAllowedError extends ContractError {
+  constructor(rawMessage: string, details?: unknown) {
+    super("Upgrade not allowed.", "UPGRADE_NOT_ALLOWED", rawMessage, details);
+    this.name = "UpgradeNotAllowedError";
+    Object.setPrototypeOf(this, UpgradeNotAllowedError.prototype);
+  }
+}
+
+
 // ---------------------------------------------------------------------------
 // Canonical ContractError table
 // ---------------------------------------------------------------------------
@@ -277,24 +701,9 @@ export function parseSimulationError(raw: string): ContractError {
     return new TransactionFailedError(raw);
   }
 
-  // 1. Numeric `#[contracterror]` code (e.g. "Error(Contract, #28)").
-  const numericMatch = raw.match(/#(\d+)/);
-  if (numericMatch) {
-    const numericCode = Number(numericMatch[1]);
-    const byCode = CONTRACT_ERROR_TABLE.find((entry) => entry.code === numericCode);
-    if (byCode) {
-      return byCode.create(raw);
-    }
-  }
-
-  // 2. Canonical `ContractError` message (e.g. "Error(Contract, ClaimCooldownActive)").
-  for (const entry of CONTRACT_ERROR_TABLE) {
-    if (lower.includes(entry.message.toLowerCase())) {
-      return entry.create(raw);
-    }
-  }
-
-  // 3. Legacy / heuristic patterns kept for backwards compatibility.
+  // 1. Explicit legacy / heuristic patterns kept for backwards compatibility.
+  // These are checked before the table so a descriptive message (e.g.
+  // "submission not found") is not hidden by an ambiguous numeric code.
   if (
     lower.includes("unauthorized") ||
     lower.includes("not authorized") ||
@@ -324,6 +733,23 @@ export function parseSimulationError(raw: string): ContractError {
 
   if (lower.includes("invalid argument") || lower.includes("invalid param")) {
     return new InvalidArgumentError(raw);
+  }
+
+  // 2. Numeric `#[contracterror]` code (e.g. "Error(Contract, #28)").
+  const numericMatch = raw.match(/#(\d+)/);
+  if (numericMatch) {
+    const numericCode = Number(numericMatch[1]);
+    const byCode = CONTRACT_ERROR_TABLE.find((entry) => entry.code === numericCode);
+    if (byCode) {
+      return byCode.create(raw);
+    }
+  }
+
+  // 3. Canonical `ContractError` message (e.g. "Error(Contract, ClaimCooldownActive)").
+  for (const entry of CONTRACT_ERROR_TABLE) {
+    if (lower.includes(entry.message.toLowerCase())) {
+      return entry.create(raw);
+    }
   }
 
   // Fallthrough: preserve raw message inside a generic simulation error.

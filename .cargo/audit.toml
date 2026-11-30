@@ -1,0 +1,27 @@
+[advisories]
+# `cargo audit --deny warnings` reads this file from `.cargo/audit.toml`.
+# Every entry is a transitive dependency of soroban-sdk / stellar-cli or the
+# proptest dev-dependency, and each has no semver-compatible fix available to
+# this repository. Remove an entry once the upstream crate graph is upgraded.
+ignore = [
+    # paste - unmaintained, pulled in by soroban-sdk.
+    "RUSTSEC-2024-0436",
+    # crypto-bigint 0.5.x via elliptic-curve 0.13 (fixed only in 0.7.x).
+    "RUSTSEC-2026-0387",
+    # curve25519-dalek 4.x via ed25519-dalek 2 (fixed only in 5.x).
+    "RUSTSEC-2026-0620",
+    # chrono - unmaintained, no fixed release available.
+    "RUSTSEC-2026-0543",
+    # heapless 0.8.x via stellar-strkey (fixed only in 0.9.x).
+    "RUSTSEC-2026-0574",
+    "RUSTSEC-2026-0575",
+    "RUSTSEC-2026-0576",
+    "RUSTSEC-2026-0577",
+    "RUSTSEC-2026-0578",
+    "RUSTSEC-2026-0579",
+    "RUSTSEC-2026-0580",
+    "RUSTSEC-2026-0581",
+    "RUSTSEC-2026-0582",
+    # rustix 1.1.5 via tempfile (patched in 1.1.6, blocked by the lockfile).
+    "RUSTSEC-2026-0486",
+]
