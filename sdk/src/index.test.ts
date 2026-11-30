@@ -38,7 +38,7 @@ describe("optionU32ToScVal", () => {
 
 describe("optionVecAddressToScVal", () => {
   const ADDR_A = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
-  const ADDR_B = "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+  const ADDR_B = "GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA";
 
   it("encodes Some(vec) as a bare scvVec of address ScVals", () => {
     const encoded = optionVecAddressToScVal([ADDR_A]);

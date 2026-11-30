@@ -31,6 +31,8 @@ allow = [
     "MPL-2.0",
     "Unlicense",
     "0BSD",
+    "Unicode-3.0",
+    "Apache-2.0 WITH LLVM-exception",
 ]
 
 [[licenses.clarify]]

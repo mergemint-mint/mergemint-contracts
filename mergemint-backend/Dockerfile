@@ -10,7 +10,7 @@
 # Dependency compilation lives in its own layer keyed on the recipe, so
 # source-only changes rebuild just the application crate.
 
-ARG RUST_VERSION=1.85
+ARG RUST_VERSION=1.91
 
 FROM rust:${RUST_VERSION}-slim-bookworm AS chef
 RUN cargo install cargo-chef --locked --version 0.1.71
