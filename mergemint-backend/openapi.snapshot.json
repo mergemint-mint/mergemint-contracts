@@ -562,7 +562,8 @@
   "info": {
     "description": "Rate-limited responses include X-RateLimit-Limit and X-RateLimit-Remaining; 429 responses include Retry-After in seconds.",
     "license": {
-      "name": ""
+      "identifier": "MIT",
+      "name": "MIT"
     },
     "title": "MergeMint backend API",
     "version": "0.1.0"
