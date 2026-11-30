@@ -11,6 +11,20 @@ ignore = [
     "RUSTSEC-2024-0436",
     "RUSTSEC-2026-0387",
     "RUSTSEC-2026-0620",
+    # Backend (mergemint-backend) transitive advisories. These arrive via
+    # sqlx 0.7 / opentelemetry 0.22 / axum 0.7 / rustls 0.23 and have no
+    # semver-compatible fix; clearing them needs a major dependency upgrade.
+    # Tracked alongside the reasons in .cargo/audit.toml.
+    "RUSTSEC-2024-0363",
+    "RUSTSEC-2026-0098",
+    "RUSTSEC-2026-0099",
+    "RUSTSEC-2026-0104",
+    "RUSTSEC-2026-0258",
+    "RUSTSEC-2026-0346",
+    "RUSTSEC-2026-0349",
+    "RUSTSEC-2026-0381",
+    "RUSTSEC-2026-0382",
+    "RUSTSEC-2026-0543",
 ]
 
 [licenses]
@@ -33,6 +47,8 @@ allow = [
     "0BSD",
     "Unicode-3.0",
     "Apache-2.0 WITH LLVM-exception",
+    "Zlib",
+    "CDLA-Permissive-2.0",
 ]
 
 [[licenses.clarify]]
