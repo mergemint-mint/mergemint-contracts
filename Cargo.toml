@@ -12,11 +12,11 @@ doctest = false
 fuzz = ["dep:proptest"]
 
 [dependencies]
-soroban-sdk = "29.0.1"
+soroban-sdk = "30.0.0"
 proptest = { version = "1.4", optional = true }
 
 [dev-dependencies]
-soroban-sdk = { version = "29.0.1", features = ["testutils"] }
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
 proptest = "1.4"
 
 [profile.release]
