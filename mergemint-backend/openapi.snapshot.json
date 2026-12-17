@@ -151,6 +151,56 @@
         ],
         "type": "string"
       },
+      "ContributorHistoryEntry": {
+        "description": "A single completed bounty in a contributor's history.",
+        "properties": {
+          "bountyId": {
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reward": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bountyId",
+          "title",
+          "reward",
+          "status",
+          "completedAt"
+        ],
+        "type": "object"
+      },
+      "ContributorHistoryPage": {
+        "description": "One page of a contributor's past bounties, sorted by `completedAt` descending.",
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ContributorHistoryEntry"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
       "CancelBountyRequest": {
         "properties": {
           "bountyId": {
@@ -1142,6 +1192,68 @@
         "summary": "`POST /bounties/{id}/claim`",
         "tags": [
           "bounties"
+        ]
+      }
+    },
+    "/contributors/{address}/history": {
+      "get": {
+        "description": "Returns a paginated list of a contributor's past bounties, sorted by\n`completedAt` descending. Supports `cursor` and `limit` query parameters.",
+        "operationId": "get_contributor_history",
+        "parameters": [
+          {
+            "description": "Stellar contributor address",
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor returned by the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum number of entries to return (default: 20, max: 100)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributorHistoryPage"
+                }
+              }
+            },
+            "description": "Paginated contributor bounty history, newest first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Malformed contributor address or cursor"
+          }
+        },
+        "summary": "`GET /contributors/{address}/history`",
+        "tags": [
+          "contributors"
         ]
       }
     },

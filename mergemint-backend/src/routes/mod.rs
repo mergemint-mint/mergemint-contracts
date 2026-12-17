@@ -1,4 +1,5 @@
 pub mod bounties;
+pub mod contributors;
 pub mod feed;
 pub mod leaderboard;
 pub mod reputation;
@@ -34,6 +35,10 @@ pub fn router() -> Router {
         .route(
             "/api/contributors/:address/reputation-history",
             get(reputation::get_reputation_history),
+        )
+        .route(
+            "/api/contributors/:address/history",
+            get(contributors::get_contributor_history),
         )
         .route("/api/stats", get(stats::get_stats_route))
         .with_state(state)
@@ -195,5 +200,18 @@ mod openapi_contract_tests {
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_response_matches(&snapshot, "ReputationHistoryPage", &body);
+    }
+
+    #[tokio::test]
+    async fn contributor_history_response_matches_snapshot() {
+        let snapshot = load_snapshot();
+        let address = format!("G{}", "A".repeat(55));
+        let (status, body) = get_json(
+            crate::routes::router(),
+            &format!("/api/contributors/{address}/history"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_response_matches(&snapshot, "ContributorHistoryPage", &body);
     }
 }
