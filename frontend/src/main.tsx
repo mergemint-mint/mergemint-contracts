@@ -8,3 +8,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>
 );
+
+// Register only in production; cache policy remains in the worker.
+if (import.meta.env.PROD) {
+  void import('./utils/serviceWorker').then(({ registerServiceWorker }) => registerServiceWorker());
+}
