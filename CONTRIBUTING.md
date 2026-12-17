@@ -74,12 +74,20 @@ Before changing anything, check that the existing suite passes on your machine. 
 ### Backend OpenAPI snapshots
 
 The backend OpenAPI contract is summarized in
-`mergemint-backend/openapi.snapshot.json`. When an intentional API route or
-response-schema change updates the snapshot test, review the route methods and
-schema fields/enums in the diff, then update the JSON fixture in the same
-change. The backend test `openapi_document_matches_snapshot` reports drift;
-`json_get_responses_match_documented_schemas` checks live JSON GET responses
-against their generated OpenAPI schemas.
+`mergemint-backend/openapi.snapshot.json`. The snapshot is **generated from the
+code annotations** (the `utoipa` route and schema derives) — do not edit it by
+hand. Regenerate it with:
+
+```bash
+cd mergemint-backend && cargo run --bin gen-openapi > openapi.snapshot.json
+```
+
+CI runs the same command and fails on drift, so any change to a route, method,
+parameter, or response schema must include the regenerated snapshot in the same
+commit. Review the diff (route methods and schema fields/enums) before
+committing. Locally, the backend test `openapi_document_matches_snapshot`
+reports drift, and `json_get_responses_match_documented_schemas` checks live
+JSON GET responses against their generated OpenAPI schemas.
 
 ### 6. Commit
 

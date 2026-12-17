@@ -39,3 +39,9 @@ jobs:
 
       - name: Test
         run: cargo test --all-features
+
+      - name: Check OpenAPI spec drift
+        run: |
+          cargo run --bin gen-openapi > /tmp/openapi.generated.json
+          diff -u openapi.snapshot.json /tmp/openapi.generated.json
+</｜｜DSML｜｜ parameter>

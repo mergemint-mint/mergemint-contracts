@@ -101,7 +101,7 @@ use sqlx::Row;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use subtle::ConstantTimeEq;
 
 use axum::{
@@ -203,6 +203,10 @@ const CORS_ALLOWED_ORIGINS_ENV: &str = "CORS_ALLOWED_ORIGINS";
 
 /// Env var selecting the log output format; `json` enables structured logs.
 const LOG_FORMAT_ENV: &str = "LOG_FORMAT";
+
+/// Env var controlling the tracing filter level (e.g. `debug`, `info`).
+const LOG_LEVEL_ENV: &str = "LOG_LEVEL";
+const LOG_LEVEL_DEFAULT: &str = "info";
 const CONTRACT_VERSION_WARN_ONLY_ENV: &str = "CONTRACT_VERSION_WARN_ONLY";
 static CONTRACT_VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 const OTEL_EXPORTER_OTLP_ENDPOINT_ENV: &str = "OTEL_EXPORTER_OTLP_ENDPOINT";
@@ -249,10 +253,17 @@ async fn main() {
     //    surface as top-level fields in JSON output.
     // ---------------------------------------------------------------------------
     let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        // Default: info-level for our crate, warn for noisy deps.
-        "mergemint_backend=info,tower_http=debug,axum::rejection=trace"
-            .parse()
-            .unwrap()
+        // LOG_LEVEL (default: info) controls verbosity; RUST_LOG still wins
+        // when set.
+        let level = std::env::var(LOG_LEVEL_ENV)
+            .ok()
+            .map(|value| value.trim().to_ascii_lowercase())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| LOG_LEVEL_DEFAULT.to_string());
+        EnvFilter::try_new(format!(
+            "mergemint_backend={level},tower_http=debug,axum::rejection=trace"
+        ))
+        .unwrap_or_else(|_| EnvFilter::new(LOG_LEVEL_DEFAULT))
     });
 
     let tracer = std::env::var(OTEL_EXPORTER_OTLP_ENDPOINT_ENV)
@@ -540,19 +551,33 @@ async fn main() {
         // Records a per-route request counter and latency histogram, labelled
         // by the matched route and response status.
         .layer(middleware::from_fn_with_state(metrics, track_metrics))
-        // ── Request correlation IDs (#486) ─────────────────────────────────
+        // ── Request correlation IDs (#486, #1406) ──────────────────────────
+        //
+        // `structured_request_logging` reads (or generates) the trace ID,
+        // stores it in the request extensions and span, emits one structured
+        // log line per request and echoes the trace ID back on the response.
+        .layer(middleware::from_fn(structured_request_logging))
         .layer(
             TraceLayer::new_for_http().make_span_with(|request: &Request<Body>| {
-                let request_id = request
-                    .headers()
-                    .get(REQUEST_ID_HEADER)
-                    .and_then(|value| value.to_str().ok())
-                    .unwrap_or("missing");
+                let trace_id = request
+                    .extensions()
+                    .get::<TraceId>()
+                    .map(|trace_id| trace_id.0.clone())
+                    .or_else(|| {
+                        request
+                            .headers()
+                            .get(REQUEST_ID_HEADER)
+                            .and_then(|value| value.to_str().ok())
+                            .map(str::to_owned)
+                    })
+                    .unwrap_or_else(|| "missing".to_string());
                 tracing::info_span!(
                     "http_request",
+                    trace_id = %trace_id,
+                    request_id = %trace_id,
                     method = %request.method(),
+                    path = %request.uri().path(),
                     route = %request.uri().path(),
-                    request_id = %request_id,
                 )
             }),
         )
@@ -593,6 +618,54 @@ async fn main() {
     .await
     .expect("server error");
     opentelemetry::global::shutdown_tracer_provider();
+}
+
+/// Per-request trace identifier, stored in request extensions so inner layers
+/// and handlers can read it.
+#[derive(Clone, Debug)]
+struct TraceId(String);
+
+/// Middleware that assigns a trace ID to every request (propagating
+/// `X-Request-ID` when supplied, otherwise generating a UUID v4), records it
+/// in the request extensions, and emits a structured log line with
+/// `trace_id`, `method`, `path`, `status_code` and `duration_ms`.
+async fn structured_request_logging(mut request: Request<Body>, next: Next) -> Response {
+    let trace_id = request
+        .headers()
+        .get(REQUEST_ID_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+
+    request.extensions_mut().insert(TraceId(trace_id.clone()));
+
+    let method = request.method().clone();
+    let path = request.uri().path().to_string();
+    let started = Instant::now();
+
+    let mut response = next.run(request).await;
+
+    let status_code = response.status().as_u16();
+    let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
+
+    if let Ok(value) = HeaderValue::from_str(&trace_id) {
+        response
+            .headers_mut()
+            .insert(HeaderName::from_static(REQUEST_ID_HEADER), value);
+    }
+
+    tracing::info!(
+        trace_id = %trace_id,
+        method = %method,
+        path = %path,
+        status_code = status_code,
+        duration_ms = duration_ms,
+        "request completed"
+    );
+
+    response
 }
 
 #[derive(Clone, Copy)]
@@ -1311,5 +1384,45 @@ mod tests {
     #[tokio::test]
     async fn health_stays_cheap_and_independent_of_db() {
         assert_eq!(health().await, "ok");
+    }
+
+    #[tokio::test]
+    async fn structured_logging_propagates_and_generates_trace_id() {
+        let app = Router::new()
+            .route("/ping", get(|| async { "pong" }))
+            .layer(middleware::from_fn(structured_request_logging));
+
+        // Supplied X-Request-ID is propagated back on the response.
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/ping")
+                    .header(REQUEST_ID_HEADER, "trace-abc-123")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(REQUEST_ID_HEADER)
+                .and_then(|value| value.to_str().ok()),
+            Some("trace-abc-123")
+        );
+
+        // Missing header results in a generated trace ID.
+        let response = app
+            .oneshot(Request::builder().uri("/ping").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let generated = response
+            .headers()
+            .get(REQUEST_ID_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .expect("trace id header must be present");
+        assert!(uuid::Uuid::parse_str(generated).is_ok());
     }
 }

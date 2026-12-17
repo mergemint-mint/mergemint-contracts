@@ -65,6 +65,44 @@ If any step fails the script exits non-zero and no partial state is left behind.
 Both harnesses run under `set -euo pipefail` and fail fast on the first error.
 Run them against the freshly deployed contract before announcing a release.
 
+## Health check endpoints
+
+The backend exposes two Kubernetes-style probes:
+
+| Endpoint | Method | Success | Failure |
+| --- | --- | --- | --- |
+| `/healthz` | `GET` | `200` with `{ "status": "ok" }` | never fails |
+| `/readyz` | `GET` | `200` when the RPC node is reachable | `503` when the RPC node is unreachable |
+
+- `/healthz` is a liveness probe: it always returns `200` and only confirms the
+  process is running. It performs no external calls.
+- `/readyz` is a readiness probe: it checks that the configured RPC node is
+  reachable. The check is bounded to under 2 seconds, so a slow or hung RPC node
+  results in a `503` rather than a stalled probe.
+
+Example orchestration configuration:
+
+```yaml
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 10
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 2
+```
+
+Use `/healthz` for liveness (restart on failure) and `/readyz` for readiness
+(remove from load balancing on failure). Keep the readiness probe timeout at or
+above 2 seconds so the backend's own RPC timeout can complete and return a
+proper `503`.
+
 ## Rollback
 
 If post-deploy validation fails, redeploy the previous known-good WASM using the

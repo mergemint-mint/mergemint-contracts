@@ -14,8 +14,8 @@ tower-http = { version = "0.5", features = [
     "limit",
     "request-id",
 ] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing = { version = "0.1", features = ["attributes"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
 opentelemetry = "0.22"
 opentelemetry-otlp = { version = "0.15", features = ["grpc-tonic", "trace"] }
 opentelemetry_sdk = { version = "0.22", features = ["rt-tokio"] }
@@ -54,3 +54,7 @@ utoipa = { version = "5", features = ["axum_extras", "chrono"] }
 tower = { version = "0.4", features = ["util"] }
 tempfile = "3.10"
 jsonschema = { version = "0.18", default-features = false }
+
+[[bin]]
+name = "gen-openapi"
+path = "src/bin/gen_openapi.rs"
