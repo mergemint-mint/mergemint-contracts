@@ -12,6 +12,9 @@ const MIN_REWARD_AMOUNT: i128 = 100;
 /// tags (or duplicates) after creation than it could at creation time.
 const MAX_TAGS: u32 = 5;
 
+/// Maximum byte length of a bounty description (#1444).
+pub(crate) const MAX_DESCRIPTION_LEN: u32 = 1024;
+
 /// Validate a tag list: reject more than `MAX_TAGS` entries, reject
 /// duplicates, and reject any tag not on the allow-list (via
 /// `symbols::validate_symbol_or_fail`).
@@ -402,6 +405,10 @@ impl MergeMintContract {
 
         if reward_amount < storage::get_min_reward(&env, &reward_token) {
             fail(ContractError::RewardBelowMinimum);
+        }
+
+        if description.len() > MAX_DESCRIPTION_LEN {
+            fail(ContractError::DescriptionTooLong);
         }
 
         validate_tags(&env, &tags);

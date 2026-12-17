@@ -25,5 +25,11 @@ pub use contract::MergeMintContractClient;
 #[cfg(test)]
 mod test;
 
+#[cfg(test)]
+mod string_len_bounds_tests;
+
+#[cfg(test)]
+mod admin_auth_audit_tests;
+
 #[cfg(all(test, feature = "fuzz"))]
 mod fuzz_tests;
