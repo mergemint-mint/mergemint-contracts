@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Bounty } from "../lib/types";
 import { Bounty as ApiBounty } from "../types";
 import { useTranslation } from "../i18n";
@@ -15,7 +16,7 @@ interface BountyCardProps {
   onReopen?: (bountyId: string, newDeadline: number) => Promise<void> | void;
 }
 
-export function BountyCard({ bounty, loading, highlighted, currentUser, onReopen }: BountyCardProps) {
+function BountyCardView({ bounty, loading, highlighted, currentUser, onReopen }: BountyCardProps) {
   const { t } = useTranslation();
 
   if (loading || !bounty) {
@@ -77,3 +78,6 @@ export function BountyCard({ bounty, loading, highlighted, currentUser, onReopen
     </div>
   );
 }
+
+// Default shallow comparison keeps all displayed fields and callback changes correct.
+export const BountyCard = memo(BountyCardView);
