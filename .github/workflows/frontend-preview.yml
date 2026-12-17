@@ -1,13 +1,21 @@
 name: Frontend Preview
 
-# Preview deployments, step 1 of 2: build the frontend for a pull request.
+# Vercel preview deployments for pull requests that touch `frontend/`.
 #
-# This workflow runs the PR's code, so it gets no secrets and a read-only
-# token — safe for pull requests from forks. It only uploads the built site as
-# the `frontend-preview` artifact. `frontend-preview-deploy.yml` then picks the
-# artifact up in a trusted context, deploys it to Cloudflare Pages and comments
-# the URL on the PR. `frontend-preview-cleanup.yml` deletes the preview when the
-# PR closes. Setup: see "Frontend preview deployments" in CONTRIBUTING.md.
+# Builds the frontend and deploys it to Vercel with `vercel deploy --prebuilt`,
+# then posts the resulting preview URL as a PR comment (updating the existing
+# comment via a marker on subsequent pushes).
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   VERCEL_TOKEN       – Vercel access token (Account Settings → Tokens)
+#   VERCEL_ORG_ID      – Vercel team/org ID (Project Settings → General)
+#   VERCEL_PROJECT_ID  – Vercel project ID (Project Settings → General)
+#
+# Optional repository variable:
+#   PREVIEW_API_BASE_URL – testnet backend the preview talks to, e.g.
+#                          https://testnet-api.example.org/api/v1
+#
+# Setup: see "Frontend preview deployments" in CONTRIBUTING.md.
 
 on:
   pull_request:
@@ -22,12 +30,13 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
-  build:
-    name: Build preview
+  deploy:
+    name: Deploy preview
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -62,10 +71,57 @@ jobs:
           fi
           npx vite build
 
-      - name: Upload preview artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Pull Vercel environment
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@latest pull --yes --environment=preview --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Build with Vercel
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@latest build --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Deploy to Vercel
+        id: deploy
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          url=$(npx --yes vercel@latest deploy --prebuilt --token="${{ secrets.VERCEL_TOKEN }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Comment preview URL on PR
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
         with:
-          name: frontend-preview
-          path: frontend/dist
-          if-no-files-found: error
-          retention-days: 7
+          script: |
+            const marker = '<!-- frontend-preview-deploy -->';
+            const url = process.env.PREVIEW_URL;
+            const body = `${marker}\n### Frontend preview\n\nDeployed to Vercel: ${url}\n\n_Updated for commit ${context.sha.slice(0, 7)}._`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

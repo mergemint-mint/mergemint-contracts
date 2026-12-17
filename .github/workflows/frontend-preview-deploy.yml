@@ -4,16 +4,23 @@ name: Frontend Preview Deploy
 # `frontend-preview.yml` and comment its URL on the pull request.
 #
 # `workflow_run` runs this file from the default branch, never from the PR, so
-# the Cloudflare secrets are only ever available to reviewed code. The PR's
+# the deployment secrets are only ever available to reviewed code. The PR's
 # code is not checked out or executed here: the job only downloads the static
-# files from the artifact and uploads them to Cloudflare Pages.
+# files from the artifact and uploads them to the hosting provider.
+#
+# Vercel is the primary provider; Cloudflare Pages is kept as a fallback and is
+# used when the Vercel secrets are not configured.
 #
 # Setup (Settings → Environments → "frontend-preview"):
-#   Secret   CLOUDFLARE_API_TOKEN       token with "Cloudflare Pages: Edit"
-#   Secret   CLOUDFLARE_ACCOUNT_ID      Cloudflare account ID
+#   Secret   VERCEL_TOKEN               Vercel access token (Account Settings → Tokens)
+#   Secret   VERCEL_ORG_ID              Vercel team/user ID (from `vercel whoami` / project settings)
+#   Secret   VERCEL_PROJECT_ID          Vercel project ID (Project Settings → General)
+#   Secret   CLOUDFLARE_API_TOKEN       fallback: token with "Cloudflare Pages: Edit"
+#   Secret   CLOUDFLARE_ACCOUNT_ID      fallback: Cloudflare account ID
 #   Variable CLOUDFLARE_PAGES_PROJECT   optional, Pages project name
 #                                       (default: mergemint-frontend-preview)
-# Until the token is set, the job skips with a notice instead of failing.
+# Until one provider's credentials are set, the job skips with a notice instead
+# of failing.
 
 on:
   workflow_run:
@@ -40,10 +47,12 @@ jobs:
       pull-requests: write # comment the preview URL
     environment:
       name: frontend-preview
-      url: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+      url: ${{ steps.deploy-vercel.outputs.url || steps.deploy.outputs.pages-deployment-alias-url }}
     env:
       PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'mergemint-frontend-preview' }}
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       # workflow_run.pull_requests is empty for fork PRs, so look the PR up by
       # its head commit instead of trusting anything inside the artifact.
@@ -67,16 +76,21 @@ jobs:
             }
             core.setOutput('number', String(pr.number));
 
-      - name: Check Cloudflare credentials
+      - name: Check deployment credentials
         id: config
         if: steps.pr.outputs.number != ''
         env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "provider=vercel" >> "$GITHUB_OUTPUT"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "provider=cloudflare" >> "$GITHUB_OUTPUT"
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::CLOUDFLARE_API_TOKEN is not set in the 'frontend-preview' environment; skipping preview deploy."
+            echo "::notice::No Vercel (VERCEL_TOKEN/VERCEL_ORG_ID/VERCEL_PROJECT_ID) or Cloudflare credentials are set in the 'frontend-preview' environment; skipping preview deploy."
           fi
 
       - name: Download preview artifact
@@ -88,9 +102,24 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
+      - name: Deploy to Vercel
+        id: deploy-vercel
+        if: steps.config.outputs.provider == 'vercel'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npx --yes vercel@latest deploy dist \
+            --token="$VERCEL_TOKEN" \
+            --yes \
+            --meta="githubCommitSha=$HEAD_SHA" \
+            --meta="githubPrNumber=${{ steps.pr.outputs.number }}" > vercel-url.txt
+          URL="$(tail -n 1 vercel-url.txt)"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Preview deployed to $URL"
+
       - name: Deploy to Cloudflare Pages
         id: deploy
-        if: steps.config.outputs.configured == 'true'
+        if: steps.config.outputs.provider == 'cloudflare'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -109,6 +138,8 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PROVIDER: ${{ steps.config.outputs.provider }}
+          VERCEL_URL: ${{ steps.deploy-vercel.outputs.url }}
           ALIAS_URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         with:
@@ -116,14 +147,18 @@ jobs:
             const marker = '<!-- frontend-preview -->';
             const { owner, repo } = context.repo;
             const issue_number = Number(process.env.PR_NUMBER);
-            const url = process.env.ALIAS_URL || process.env.DEPLOYMENT_URL;
+            const provider = process.env.PROVIDER;
+            const url = provider === 'vercel'
+              ? process.env.VERCEL_URL
+              : (process.env.ALIAS_URL || process.env.DEPLOYMENT_URL);
+            const buildUrl = provider === 'vercel' ? process.env.VERCEL_URL : process.env.DEPLOYMENT_URL;
             const body = [
               marker,
               '### Frontend preview',
               '',
               `:rocket: **${url}** (Stellar testnet)`,
               '',
-              `<sub>Commit ${process.env.HEAD_SHA.slice(0, 7)} · [this build](${process.env.DEPLOYMENT_URL}) · updated on every push, deleted when the PR closes</sub>`,
+              `<sub>Commit ${process.env.HEAD_SHA.slice(0, 7)} · [this build](${buildUrl}) · updated on every push, deleted when the PR closes</sub>`,
             ].join('\n');
 
             const comments = await github.paginate(github.rest.issues.listComments, {

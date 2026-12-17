@@ -17,8 +17,49 @@ MergeMint is a Soroban smart-contract toolkit for the Stellar network, with a Ne
 - Node.js 20+
 - npm 10+
 - Rust and the Soroban CLI (for contract work)
+- Docker and Docker Compose (for the full-stack local environment)
 
-### Frontend
+### Full-stack local development (Docker Compose)
+
+The fastest way to run the whole stack locally is Docker Compose. From the repository root:
+
+```bash
+docker compose up --build
+```
+
+or, to wait until all services report healthy before returning:
+
+```bash
+docker compose up --wait
+```
+
+This starts:
+
+- **`stellar-node`** — a local Stellar/Soroban node (quickstart image) exposing Soroban RPC at http://localhost:8000/rpc
+- **`postgres`** — the local Postgres database used by the backend
+- **`backend`** — the Rust backend, running under `cargo-watch` so it rebuilds and restarts automatically when Rust source files change
+- **`frontend`** — the frontend dev server (Vite) with hot module reload, so UI changes appear in the browser without a manual refresh
+
+Exposed URLs:
+
+| Service | URL |
+| --- | --- |
+| Backend | http://localhost:8080 |
+| Frontend | http://localhost:5173 |
+| Soroban RPC | http://localhost:8000/rpc |
+
+Hot-reload behavior:
+
+- **Frontend** — edits under `frontend/` are picked up by Vite's HMR; no container restart is needed.
+- **Backend** — edits to Rust files under `contracts/` / backend sources trigger a `cargo-watch` rebuild and restart of the backend process.
+
+To stop the stack, press `Ctrl+C` or run:
+
+```bash
+docker compose down
+```
+
+### Frontend (without Docker)
 
 ```bash
 cd frontend
@@ -50,6 +91,18 @@ cd frontend
 npm test
 npm run build
 ```
+
+## Frontend preview deployments (Vercel)
+
+Pull requests that touch `frontend/` automatically get a Vercel preview deployment, and the preview URL is posted as a comment on the PR (see `.github/workflows/frontend-preview.yml`). Preview deployments are scoped to changes under `frontend/` only.
+
+The workflow requires the following repository secrets to be configured (Settings → Secrets and variables → Actions):
+
+| Secret | Description |
+| --- | --- |
+| `VERCEL_TOKEN` | Vercel personal/team access token used to deploy |
+| `VERCEL_ORG_ID` | Vercel organization (team) ID that owns the project |
+| `VERCEL_PROJECT_ID` | Vercel project ID for the `frontend/` project |
 
 ## Documentation
 
