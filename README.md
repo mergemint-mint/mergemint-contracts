@@ -1,5 +1,7 @@
 # MergeMint
 
+> **Note to maintainers (#1439):** Content-Security-Policy headers are already implemented upstream (`frontend/src/security/csp.ts`, wired in `frontend/vite.config.ts`, documented in `docs/security.md`).
+
 MergeMint is a Soroban smart-contract toolkit for the Stellar network, with a Next.js frontend for minting and managing NFTs.
 
 ## Repository layout
