@@ -5,6 +5,13 @@ documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en
 
 ---
 
+## [0.2.1](https://github.com/mergemint-mint/mergemint-contracts/compare/backend-v0.2.0...backend-v0.2.1) (2026-12-17)
+
+
+### Fixed
+
+* start: enable backend compression dependency features ([#1453](https://github.com/mergemint-mint/mergemint-contracts/issues/1453)) ([7bf8063](https://github.com/mergemint-mint/mergemint-contracts/commit/7bf8063b7391a9c4c6b8d755b325c785f13decf4))
+
 ## [0.2.0](https://github.com/mergemint-mint/mergemint-contracts/compare/backend-v0.1.0...backend-v0.2.0) (2026-12-17)
 
 
