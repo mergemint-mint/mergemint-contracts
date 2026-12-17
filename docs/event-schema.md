@@ -168,3 +168,37 @@ Indexers can therefore decode topics and data exactly as described in each event
 - **Returns**: `Vec<BountyId>` — the contributor's bounties, newest first
 - **Paging**: `offset` skips the most recent `offset` entries; `limit` caps the page size and is clamped to `MAX_HISTORY_PAGE_SIZE`
 - **Purpose**: Bounded, paginated lookup of a contributor's bounty history for profile pages and SDK consumers
+
+## Events added since v0.1.0
+
+### contributor_metadata_updated
+- **Topics**: `("contributor_metadata_updated", contributor: Address)`
+- **Data**: `metadata: BytesN<32>` — hash of the contributor's off-chain profile metadata
+- **Trigger**: a contributor updates their profile metadata
+- **Example**: `{"topics":["contributor_metadata_updated","GABC..."],"data":"9f86d0...0a08"}`
+
+### bounty_archived
+- **Topics**: `("bounty_archived",)`
+- **Data**: `bounty_id: BytesN<32>`
+- **Trigger**: `archive_bounty` moves a terminal bounty into a compact `BountySummary`
+- **Example**: `{"topics":["bounty_archived"],"data":"0123...cdef"}`
+
+### bounty_sponsored
+- **Topics**: `("bounty_sponsored", sponsor: Address)`
+- **Data**: `(bounty_id: BytesN<32>, amount: i128, new_reward_amount: i128)`
+- **Trigger**: a third party adds funds to an existing bounty's reward
+- **Example**: `{"topics":["bounty_sponsored","GSPN..."],"data":["0123...cdef","5000000","15000000"]}`
+
+### milestones_batch_completed
+- **Topics**: `("milestones_batch_completed", bounty_id: BytesN<32>)`
+- **Data**: `(milestone_indices: Vec<u32>, total_amount: i128)`
+- **Trigger**: multiple milestones of a bounty are completed in a single call
+- **Example**: `{"topics":["milestones_batch_completed","0123...cdef"],"data":[[0,1,2],"30000000"]}`
+- **Note**: not yet emitted by `src/events.rs`; schema reserved for indexers.
+
+### bounty_metadata_updated
+- **Topics**: `("bounty_metadata_updated", bounty_id: BytesN<32>)`
+- **Data**: `metadata: BytesN<32>` — hash of the updated off-chain bounty metadata
+- **Trigger**: the creator updates a bounty's metadata
+- **Example**: `{"topics":["bounty_metadata_updated","0123...cdef"],"data":"9f86d0...0a08"}`
+- **Note**: not yet emitted by `src/events.rs`; schema reserved for indexers.
