@@ -10,7 +10,8 @@
     "dev:frontend": "npm run dev --workspace=frontend",
     "lint:js": "eslint --max-warnings=0 .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "fix": "node scripts/auto-fix.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
