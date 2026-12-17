@@ -43,6 +43,8 @@ clean:
 
 help:
 	@echo "Available targets:"
+	@echo "  make dev       - Start all local services"
+	@echo "  make docs      - Serve the mdBook"
 	@echo "  make build     - Build WASM contract"
 	@echo "  make test      - Run test suite"
 	@echo "  make lint      - Run Clippy and check formatting"
@@ -53,3 +55,12 @@ help:
 	@echo "  make docs-check - Spell and link check docs (ONLINE=1 for external links)"
 	@echo "  make clean     - Clean build artifacts"
 	@echo "  make help      - Show this help"
+
+.PHONY: dev docs
+## Start all local services
+dev:
+	docker compose up --build
+
+## Serve the mdBook locally
+docs:
+	mdbook serve --open
