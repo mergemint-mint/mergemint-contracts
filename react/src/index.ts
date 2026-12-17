@@ -265,3 +265,6 @@ export function useMergeMintTx(
 
   return { execute, hash, pending, error, reset };
 }
+
+export { BountyList } from "./BountyList";
+export type { BountyListProps, ListBountiesParams } from "./BountyList";
