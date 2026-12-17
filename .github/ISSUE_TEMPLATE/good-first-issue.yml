@@ -1,0 +1,25 @@
+name: Good first issue
+description: Define a focused task for a new contributor
+labels: ["good first issue"]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective and affected files
+      description: Explain the outcome and point to the relevant source files.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria and test requirements
+      description: List observable outcomes and the tests or checks needed.
+    validations:
+      required: true
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Estimated effort
+      options: [S, M, L]
+    validations:
+      required: true
