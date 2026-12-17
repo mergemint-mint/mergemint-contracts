@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { WalletProvider, useWallet } from './lib/WalletContext';
 import { WalletConnectButton } from './components/WalletConnectButton';
@@ -9,7 +9,7 @@ import { CreateBounty } from './pages/CreateBounty';
 import { ContributorProfile } from './pages/ContributorProfile';
 import { Leaderboard } from './pages/Leaderboard';
 import { Stats } from './pages/Stats';
-import { Admin } from './pages/Admin';
+const Admin = lazy(() => import('./pages/Admin').then((module) => ({ default: module.Admin })));
 import { NotFound } from './pages/NotFound';
 import MyBounties from './pages/MyBounties';
 import { BountyErrorBoundary } from './components/BountyErrorBoundary';
@@ -59,7 +59,7 @@ export default function App() {
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/my-bounties" element={<MyBounties />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin" element={<Suspense fallback={<p role="status">Loading…</p>}><Admin /></Suspense>} />
           <Route
             path="/"
             element={
