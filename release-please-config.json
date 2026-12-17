@@ -78,6 +78,12 @@
       "component": "sdk",
       "package-name": "@mergemint/sdk",
       "changelog-path": "CHANGELOG.md"
+    },
+    "mergemint-frontend": {
+      "release-type": "node",
+      "component": "frontend",
+      "package-name": "mergemint-frontend",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }

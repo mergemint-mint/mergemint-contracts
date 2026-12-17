@@ -8,22 +8,8 @@ name: CodeQL
 on:
   push:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - "sdk/**"
-      - "backend/**"
-      - "mergemint-frontend/**"
-      - ".github/codeql/**"
-      - ".github/workflows/codeql.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "frontend/**"
-      - "sdk/**"
-      - "backend/**"
-      - "mergemint-frontend/**"
-      - ".github/codeql/**"
-      - ".github/workflows/codeql.yml"
   schedule:
     - cron: "0 5 * * 1" # Mondays 05:00 UTC — picks up new CodeQL queries against unchanged code
   workflow_dispatch:
@@ -59,3 +45,26 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:javascript-typescript"
+
+  analyze-rust:
+    name: Analyze (rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+      actions: read # required by codeql-action on private repos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Run cargo audit
+        run: cargo audit --deny warnings
