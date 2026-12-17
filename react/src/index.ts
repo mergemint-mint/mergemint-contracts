@@ -268,3 +268,4 @@ export function useMergeMintTx(
 
 export { BountyList } from "./BountyList";
 export type { BountyListProps, ListBountiesParams } from "./BountyList";
+export { useClaimBounty } from "./hooks/useClaimBounty";
