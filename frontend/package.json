@@ -42,7 +42,7 @@
     "react-router-dom": "^6.30.6"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
+    "@axe-core/playwright": "^4.14.1",
     "@fontsource/inter": "^5.3.0",
     "@playwright/test": "^1.45.0",
     "@size-limit/file": "^11.1.6",
