@@ -1,9 +1,13 @@
 import React from 'react';
+import '../styles/milestone-deadline.css';
+import DeadlineCountdown from './DeadlineCountdown';
+import { isDeadlineUrgent } from '../utils/format';
 
 interface Milestone {
   description: string;
   reward: string;
   completed: boolean;
+  deadline?: number | null;
 }
 
 interface MilestoneTrackerProps {
@@ -67,6 +71,10 @@ export function MilestoneTracker({ milestones, totalReward }: MilestoneTrackerPr
             <div className="milestone-item__content">
               <span className="milestone-item__description">{milestone.description}</span>
               <span className="milestone-item__reward">{milestone.reward}</span>
+              {milestone.deadline != null && (
+                <DeadlineCountdown deadline={milestone.deadline * 1000}
+                  className={isDeadlineUrgent(milestone.deadline) ? 'milestone-deadline--urgent' : ''} />
+              )}
             </div>
           </li>
         ))}
