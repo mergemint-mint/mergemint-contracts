@@ -13,6 +13,8 @@ while paused (`PAUSE_EXEMPT_ENTRYPOINTS`). `src/test.rs` has a table-driven
 test (`pause_blocks_every_mutation`) that fails if a new mutation is added
 without a pause case. Phase 2 (Option B, wasm upgrade) has not been started.
 
+For the step-by-step procedure (simulation, admin approval, migration, verification, rollback) see [On-chain Contract Upgrades](versioning.md#on-chain-contract-upgrades).
+
 ---
 
 ## Problem
