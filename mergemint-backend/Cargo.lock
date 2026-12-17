@@ -1079,6 +1079,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "heapless"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
+ "zeroize",
+]
+
+[[package]]
 name = "heck"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1837,7 +1848,7 @@ dependencies = [
  "soroban-client",
  "sqlx",
  "stellar-strkey 0.0.16",
- "stellar-xdr",
+ "stellar-xdr 28.0.1",
  "subtle",
  "tempfile",
  "tokio",
@@ -3124,9 +3135,9 @@ dependencies = [
 
 [[package]]
 name = "soroban-client"
-version = "0.6.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "520f88dcab4112a1a10458067196c31df70db434c0f8ee4234d8a1a888f5ba43"
+checksum = "ef825821dc8051563b71752795abfbe5d2df3e7d3f8f9a60e07a276fcb4aa450"
 dependencies = [
  "futures",
  "hex",
@@ -3381,9 +3392,9 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "stellar-baselib"
-version = "0.6.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9b66c47ab1e51d5b504f5360a63ba97b220b871a89337ef3c76a555920e651a"
+checksum = "14640925d6c1f5dd8f3488976392fcb97fbb0d928cf976dffb1cf1f475d5dc7c"
 dependencies = [
  "getrandom 0.3.4",
  "hex",
@@ -3395,8 +3406,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "stellar-strkey 0.0.15",
- "stellar-xdr",
+ "stellar-strkey 1.0.1",
+ "stellar-xdr 30.0.0",
 ]
 
 [[package]]
@@ -3411,23 +3422,25 @@ dependencies = [
 
 [[package]]
 name = "stellar-strkey"
-version = "0.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97e1a364048067bfcd24e6f1a93bba43eeb79c16b854596c841c3e8bab0bfa0c"
-dependencies = [
- "crate-git-revision 0.0.6",
- "data-encoding",
-]
-
-[[package]]
-name = "stellar-strkey"
 version = "0.0.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "084afcb0d458c3d5d5baa2d294b18f881e62cc258ef539d8fdf68be7dbe45520"
 dependencies = [
  "crate-git-revision 0.0.6",
  "data-encoding",
- "heapless",
+ "heapless 0.8.0",
+]
+
+[[package]]
+name = "stellar-strkey"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "88954acefa65d1b274528e3d5384917ec6c862b3d4d20c9929272e7119117aa9"
+dependencies = [
+ "crate-git-revision 0.0.9",
+ "data-encoding",
+ "heapless 0.9.4",
+ "zeroize",
 ]
 
 [[package]]
@@ -3435,6 +3448,21 @@ name = "stellar-xdr"
 version = "28.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "52599dcc4daa661c19d912f5ad55322772515a198c0da3c985ef3922f7f40b77"
+dependencies = [
+ "base64 0.22.1",
+ "crate-git-revision 0.0.9",
+ "escape-bytes",
+ "ethnum",
+ "hex",
+ "sha2",
+ "stellar-strkey 0.0.13",
+]
+
+[[package]]
+name = "stellar-xdr"
+version = "30.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56f2fb2008b42fc746c0f6b46e375600068dd91f07748e9f1737c6341a2255f2"
 dependencies = [
  "base64 0.22.1",
  "cfg_eval",
@@ -3445,7 +3473,7 @@ dependencies = [
  "serde",
  "serde_with",
  "sha2",
- "stellar-strkey 0.0.13",
+ "stellar-strkey 1.0.1",
 ]
 
 [[package]]
