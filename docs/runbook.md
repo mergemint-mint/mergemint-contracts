@@ -65,6 +65,48 @@ If any step fails the script exits non-zero and no partial state is left behind.
 Both harnesses run under `set -euo pipefail` and fail fast on the first error.
 Run them against the freshly deployed contract before announcing a release.
 
+## Rate limiting
+
+The backend applies IP-based rate limiting middleware to all API endpoints.
+Limits are enforced per client IP address and are split by request class:
+
+| Endpoint class | Default limit | Environment variable |
+| --- | --- | --- |
+| Read endpoints (`GET`, `HEAD`) | 60 requests/minute | `RATE_LIMIT_READ` |
+| Write endpoints (`POST`, `PUT`, `PATCH`, `DELETE`) | 10 requests/minute | `RATE_LIMIT_WRITE` |
+
+When a caller exceeds its limit, the backend responds with
+`429 Too Many Requests` and includes a `Retry-After` header indicating how many
+seconds the client should wait before retrying.
+
+### Configuration
+
+Set the limits before starting the backend:
+
+```bash
+export RATE_LIMIT_READ=60     # requests per minute for read endpoints
+export RATE_LIMIT_WRITE=10    # requests per minute for write endpoints
+```
+
+Both variables accept a positive integer number of requests per minute. If a
+variable is unset, the default shown above is used.
+
+### Tuning per environment
+
+- **Production**: keep the defaults, or lower them if you observe abuse. Raise
+  them only after confirming the backend can absorb the extra load.
+- **Staging**: mirror production values so rate-limit behaviour is exercised
+  before release.
+- **Local development**: set generous values (for example
+  `RATE_LIMIT_READ=1000` and `RATE_LIMIT_WRITE=1000`) to avoid tripping limits
+  during manual testing or test suites.
+- **Disabling limits**: set both variables to `0` to disable rate limiting
+  entirely. This is intended for local development and CI only — never disable
+  rate limiting in production.
+
+After changing either variable, restart the backend process for the new limits
+to take effect.
+
 ## Rollback
 
 If post-deploy validation fails, redeploy the previous known-good WASM using the

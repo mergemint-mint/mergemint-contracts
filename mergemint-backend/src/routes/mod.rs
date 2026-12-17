@@ -2,6 +2,7 @@ pub mod bounties;
 pub mod feed;
 pub mod leaderboard;
 pub mod reputation;
+pub mod reward_tokens;
 pub mod stats;
 pub mod tx;
 
@@ -36,6 +37,7 @@ pub fn router() -> Router {
             get(reputation::get_reputation_history),
         )
         .route("/api/stats", get(stats::get_stats_route))
+        .route("/api/reward-tokens", get(reward_tokens::get_reward_tokens))
         .with_state(state)
 }
 
@@ -182,6 +184,14 @@ mod openapi_contract_tests {
         let (status, body) = get_json(crate::routes::router(), "/api/bounties").await;
         assert_eq!(status, StatusCode::OK);
         assert_response_matches(&snapshot, "BountyPage", &body);
+    }
+
+    #[tokio::test]
+    async fn reward_tokens_response_matches_snapshot() {
+        let snapshot = load_snapshot();
+        let (status, body) = get_json(crate::routes::router(), "/api/reward-tokens").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_response_matches(&snapshot, "RewardTokensResponse", &body);
     }
 
     #[tokio::test]

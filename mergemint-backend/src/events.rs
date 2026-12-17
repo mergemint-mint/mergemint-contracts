@@ -21,6 +21,102 @@ pub fn decode_bounty_event(message: &str) -> BountyEvent {
     }
 }
 
+/// Event names that represent a bounty state change and therefore must be
+/// forwarded to the webhook delivery queue.
+const BOUNTY_STATE_CHANGE_EVENTS: &[&str] = &[
+    "bounty_created",
+    "bounty_updated",
+    "bounty_claimed",
+    "bounty_submitted",
+    "bounty_approved",
+    "bounty_rejected",
+    "bounty_paid",
+    "bounty_cancelled",
+    "bounty_expired",
+];
+
+/// Returns `true` when `event` represents a bounty state change that should
+/// trigger webhook deliveries.
+pub fn is_bounty_state_change(event: &BountyEvent) -> bool {
+    BOUNTY_STATE_CHANGE_EVENTS.contains(&event.name.as_str())
+}
+
+/// Minimal in-memory delivery queue used by the event pipeline.
+///
+/// Each enqueued entry represents a single delivery attempt to one registered
+/// webhook URL.  The real HTTP delivery worker (retry/backoff + HMAC signing)
+/// drains this queue; keeping the queue behind a small interface lets the
+/// event pipeline be tested without network access.
+#[derive(Debug, Default)]
+pub struct WebhookDeliveryQueue {
+    pending: std::sync::Mutex<Vec<WebhookDelivery>>,
+}
+
+/// A single queued webhook delivery.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebhookDelivery {
+    pub url: String,
+    pub event_name: String,
+    pub bounty_id: String,
+    pub payload: String,
+}
+
+impl WebhookDeliveryQueue {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Enqueue a delivery for every registered webhook URL matching the
+    /// event.  Returns the number of deliveries enqueued.
+    pub fn enqueue_for_event(&self, event: &BountyEvent, urls: &[String]) -> usize {
+        let payload = encode_bounty_event(&event.name, &event.bounty_id);
+        let mut pending = self.pending.lock().expect("webhook queue poisoned");
+        for url in urls {
+            pending.push(WebhookDelivery {
+                url: url.clone(),
+                event_name: event.name.clone(),
+                bounty_id: event.bounty_id.clone(),
+                payload: payload.clone(),
+            });
+        }
+        urls.len()
+    }
+
+    /// Drain all currently pending deliveries.
+    pub fn drain(&self) -> Vec<WebhookDelivery> {
+        let mut pending = self.pending.lock().expect("webhook queue poisoned");
+        std::mem::take(&mut *pending)
+    }
+
+    /// Number of deliveries currently waiting in the queue.
+    pub fn len(&self) -> usize {
+        self.pending.lock().expect("webhook queue poisoned").len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// Decode an incoming event message and, when it represents a bounty state
+/// change, enqueue a webhook delivery to every registered URL.
+///
+/// Returns the decoded event together with the number of deliveries enqueued
+/// (zero for non-state-change events).
+pub fn process_event_message(
+    message: &str,
+    queue: &WebhookDeliveryQueue,
+    urls: &[String],
+) -> (BountyEvent, usize) {
+    let event = decode_bounty_event(message);
+    let enqueued = if is_bounty_state_change(&event) {
+        queue.enqueue_for_event(&event, urls)
+    } else {
+        0
+    };
+    (event, enqueued)
+}
+
 // ---------------------------------------------------------------------------
 // XDR-aware event helpers (#1259)
 // ---------------------------------------------------------------------------
@@ -198,5 +294,41 @@ mod tests {
         // A single zero byte is not valid XDR for any ScVal.
         let err = decode_scval("AA==").unwrap_err();
         assert!(err.contains("XDR decode failed"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn test_bounty_state_change_enqueues_webhook_delivery() {
+        let queue = WebhookDeliveryQueue::new();
+        let urls = vec![
+            "https://example.com/hook-a".to_string(),
+            "https://example.com/hook-b".to_string(),
+        ];
+
+        let message = encode_bounty_event("bounty_claimed", "bounty-123");
+        let (event, enqueued) = process_event_message(&message, &queue, &urls);
+
+        assert_eq!(event.name, "bounty_claimed");
+        assert_eq!(event.bounty_id, "bounty-123");
+        assert_eq!(enqueued, 2);
+        assert_eq!(queue.len(), 2);
+
+        let deliveries = queue.drain();
+        assert_eq!(deliveries.len(), 2);
+        assert_eq!(deliveries[0].url, "https://example.com/hook-a");
+        assert_eq!(deliveries[1].url, "https://example.com/hook-b");
+        assert_eq!(deliveries[0].payload, "bounty_claimed:bounty-123");
+        assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn test_non_state_change_event_does_not_enqueue() {
+        let queue = WebhookDeliveryQueue::new();
+        let urls = vec!["https://example.com/hook".to_string()];
+
+        let (event, enqueued) = process_event_message("some_other_event:bounty-1", &queue, &urls);
+
+        assert_eq!(event.name, "some_other_event");
+        assert_eq!(enqueued, 0);
+        assert!(queue.is_empty());
     }
 }

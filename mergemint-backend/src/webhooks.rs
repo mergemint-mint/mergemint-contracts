@@ -77,7 +77,7 @@ pub struct RetryConfig {
 impl Default for RetryConfig {
     fn default() -> Self {
         Self {
-            max_attempts: 3,
+            max_attempts: 5,
             initial_delay: Duration::from_millis(200),
             backoff_factor: 2.0,
             max_delay: Duration::from_secs(30),
@@ -150,6 +150,12 @@ pub fn compute_hmac_sha256(secret: &str, payload: &[u8]) -> String {
             hex::encode(mac.finalize().into_bytes())
         })
         .unwrap_or_default()
+}
+
+/// Sign a webhook payload body with HMAC-SHA256, returning the hex-encoded
+/// signature (without the `sha256=` prefix).
+pub fn sign_payload(secret: &str, body: &[u8]) -> String {
+    compute_hmac_sha256(secret, body)
 }
 
 /// Verify that an incoming HMAC-SHA256 signature matches the payload and secret using constant-time comparison.
@@ -234,7 +240,7 @@ pub async fn deliver_webhook_payload(
 ) -> Result<(), WebhookDeliveryError> {
     let payload_bytes = serde_json::to_vec(payload)
         .map_err(|e| WebhookDeliveryError::SerializationError(e.to_string()))?;
-    let signature_hex = compute_hmac_sha256(&subscription.secret, &payload_bytes);
+    let signature_hex = sign_payload(&subscription.secret, &payload_bytes);
     let signature_header = format!("sha256={signature_hex}");
 
     // IP literals never reach the guarded resolver, so check them here.
@@ -321,11 +327,73 @@ pub async fn dispatch_event(
         if subscription_matches_event(&subscription, &payload.event) {
             let result =
                 deliver_webhook_payload(client, &subscription, payload, retry_config).await;
+            if let Err(error) = &result {
+                tracing::error!(
+                    subscription_id = %subscription.id,
+                    url = %subscription.url,
+                    event = %payload.event,
+                    bounty_id = %payload.bounty_id,
+                    %error,
+                    "webhook delivery failed permanently; flagged for operator review"
+                );
+            }
             results.push(result);
         }
     }
 
     results
+}
+
+/// A unit of work for the in-process webhook delivery queue.
+#[derive(Debug, Clone)]
+pub struct DeliveryJob {
+    pub subscription: WebhookSubscription,
+    pub payload: WebhookPayload,
+}
+
+/// Handle used to enqueue webhook deliveries onto the background worker.
+#[derive(Debug, Clone)]
+pub struct DeliveryQueue {
+    tx: tokio::sync::mpsc::Sender<DeliveryJob>,
+}
+
+impl DeliveryQueue {
+    /// Enqueue a delivery job. Returns `false` if the worker has shut down.
+    pub fn enqueue(&self, job: DeliveryJob) -> bool {
+        self.tx.try_send(job).is_ok()
+    }
+}
+
+/// Spawn a background worker that drains the delivery queue, retrying failed
+/// deliveries with exponential backoff and logging final failures.
+pub fn spawn_delivery_queue(
+    client: WebhookClient,
+    retry_config: RetryConfig,
+    capacity: usize,
+) -> (DeliveryQueue, tokio::task::JoinHandle<()>) {
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<DeliveryJob>(capacity.max(1));
+    let handle = tokio::spawn(async move {
+        while let Some(job) = rx.recv().await {
+            let result = deliver_webhook_payload(
+                &client,
+                &job.subscription,
+                &job.payload,
+                &retry_config,
+            )
+            .await;
+            if let Err(error) = result {
+                tracing::error!(
+                    subscription_id = %job.subscription.id,
+                    url = %job.subscription.url,
+                    event = %job.payload.event,
+                    bounty_id = %job.payload.bounty_id,
+                    %error,
+                    "webhook delivery failed after retries; flagged for operator review"
+                );
+            }
+        }
+    });
+    (DeliveryQueue { tx }, handle)
 }
 
 /// Build a structured webhook payload for a bounty change event.
@@ -712,20 +780,56 @@ pub async fn replay_webhook_route(
     ))
 }
 
+/// Validate that a webhook URL is HTTPS and has a syntactically valid host.
+fn validate_https_webhook_url(raw: &str) -> Result<(), String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Invalid webhook URL: URL cannot be empty".to_string());
+    }
+    if trimmed.starts_with("http://") {
+        return Err("Invalid webhook URL: HTTPS is required (HTTP is not allowed)".to_string());
+    }
+    if !trimmed.starts_with("https://") {
+        return Err("Invalid webhook URL: must start with https://".to_string());
+    }
+    let parsed = reqwest::Url::parse(trimmed)
+        .map_err(|_| "Invalid webhook URL: malformed URL".to_string())?;
+    if parsed.scheme() != "https" {
+        return Err("Invalid webhook URL: HTTPS is required".to_string());
+    }
+    let Some(host) = parsed.host_str() else {
+        return Err("Invalid webhook URL: missing host".to_string());
+    };
+    if host.is_empty() || host.starts_with('.') || host.ends_with('.') || host.contains("..") {
+        return Err("Invalid webhook URL: invalid host".to_string());
+    }
+    if host.parse::<std::net::IpAddr>().is_err() {
+        let valid_label = |label: &str| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-')
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+        };
+        if !host.split('.').all(valid_label) {
+            return Err("Invalid webhook URL: invalid host".to_string());
+        }
+    }
+    Ok(())
+}
+
 /// Create a new webhook subscription.
 pub async fn create_subscription_route(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CreateSubscriptionRequest>,
 ) -> Result<(StatusCode, Json<WebhookSubscription>), (StatusCode, Json<serde_json::Value>)> {
     let trimmed_url = payload.url.trim();
-    if trimmed_url.is_empty()
-        || (!trimmed_url.starts_with("http://") && !trimmed_url.starts_with("https://"))
-    {
+    if let Err(message) = validate_https_webhook_url(trimmed_url) {
         return Err((
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({
-                "error": "Invalid webhook URL: must start with http:// or https://"
-            })),
+            Json(serde_json::json!({ "error": message })),
         ));
     }
 
@@ -800,6 +904,42 @@ pub async fn list_subscriptions_route(
     State(state): State<Arc<AppState>>,
 ) -> Json<Vec<WebhookSubscription>> {
     Json(list_webhook_subscriptions(&state.db))
+}
+
+/// Admin-only listing of registered webhooks (`GET /webhooks`).
+#[utoipa::path(
+    get,
+    path = "/webhooks",
+    responses(
+        (status = 200, description = "Registered webhooks", body = [WebhookSubscription]),
+        (status = 403, description = "Admin role required", body = crate::routes::tx::AppError),
+    ),
+    tag = "webhooks"
+)]
+pub async fn list_webhooks_route(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Vec<WebhookSubscription>>, (StatusCode, Json<crate::routes::tx::AppError>)> {
+    let is_admin = headers
+        .get("x-admin-token")
+        .and_then(|value| value.to_str().ok())
+        .map(|token| {
+            std::env::var("ADMIN_TOKEN")
+                .ok()
+                .filter(|expected| !expected.is_empty())
+                .is_some_and(|expected| expected == token)
+        })
+        .unwrap_or(false);
+    if !is_admin {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(crate::routes::tx::AppError {
+                code: StatusCode::FORBIDDEN.as_u16(),
+                message: "admin role required to list webhooks".to_string(),
+            }),
+        ));
+    }
+    Ok(Json(list_webhook_subscriptions(&state.db)))
 }
 
 /// Retrieve a single webhook subscription by identifier.
@@ -1552,6 +1692,44 @@ mod tests {
             .unwrap();
         assert_eq!(invalid_resp.status(), StatusCode::BAD_REQUEST);
 
+        // Plain HTTP URLs must be rejected; only HTTPS is accepted.
+        let http_resp = client
+            .post(&base_url)
+            .header("Content-Type", "application/json")
+            .body(
+                serde_json::to_vec(
+                    &serde_json::json!({ "url": "http://example.com/hook", "secret": "s" }),
+                )
+                .unwrap(),
+            )
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(http_resp.status(), StatusCode::BAD_REQUEST);
+
+        // Malformed hosts must be rejected.
+        for bad_host in [
+            "https:///hook",
+            "https://-bad.example.com/hook",
+            "https://bad..example.com/hook",
+        ] {
+            let resp = client
+                .post(&base_url)
+                .header("Content-Type", "application/json")
+                .body(
+                    serde_json::to_vec(&serde_json::json!({ "url": bad_host, "secret": "s" }))
+                        .unwrap(),
+                )
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(
+                resp.status(),
+                StatusCode::BAD_REQUEST,
+                "{bad_host} must be rejected"
+            );
+        }
+
         let empty_secret_resp = client
             .post(&base_url)
             .header("Content-Type", "application/json")
@@ -1568,10 +1746,10 @@ mod tests {
 
         // SSRF guard: internal targets are refused at registration (#1116).
         for blocked in [
-            "http://127.0.0.1:9000/hook",
-            "http://localhost/hook",
-            "http://169.254.169.254/latest/meta-data/",
-            "http://[::1]/hook",
+            "https://127.0.0.1:9000/hook",
+            "https://localhost/hook",
+            "https://169.254.169.254/latest/meta-data/",
+            "https://[::1]/hook",
             "https://internal.example/hook",
         ] {
             let resp = client
@@ -1739,5 +1917,138 @@ mod tests {
 
         let raw_bytes = captured_raw.lock().await.clone();
         assert!(verify_hmac_sha256(secret, &raw_bytes, sig_hex));
+    }
+
+    #[test]
+    fn test_sign_payload_matches_compute_hmac() {
+        let body = br#"{"event":"bounty_created"}"#;
+        let sig = sign_payload("secret", body);
+        assert_eq!(sig, compute_hmac_sha256("secret", body));
+        assert!(verify_hmac_sha256("secret", body, &sig));
+    }
+
+    #[test]
+    fn test_https_url_validation() {
+        assert!(validate_https_webhook_url("https://example.com/hook").is_ok());
+        assert!(validate_https_webhook_url("https://sub.example.com:8443/hook").is_ok());
+        assert!(validate_https_webhook_url("http://example.com/hook").is_err());
+        assert!(validate_https_webhook_url("https:///hook").is_err());
+        assert!(validate_https_webhook_url("https://-bad.example.com/hook").is_err());
+        assert!(validate_https_webhook_url("https://bad..example.com/hook").is_err());
+        assert!(validate_https_webhook_url("").is_err());
+    }
+
+    #[tokio::test]
+    async fn test_delivery_queue_retries_and_signs() {
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let captured_sig = Arc::new(tokio::sync::Mutex::new(String::new()));
+        let captured_body = Arc::new(tokio::sync::Mutex::new(Vec::new()));
+        let count_clone = Arc::clone(&attempts);
+        let sig_clone = Arc::clone(&captured_sig);
+        let body_clone = Arc::clone(&captured_body);
+
+        let receiver_app = Router::new().route(
+            "/queue",
+            post(
+                move |headers: axum::http::HeaderMap, body: axum::body::Bytes| {
+                    let count = count_clone.clone();
+                    let sig = sig_clone.clone();
+                    let b = body_clone.clone();
+                    async move {
+                        let current = count.fetch_add(1, Ordering::SeqCst);
+                        if current < 2 {
+                            return StatusCode::INTERNAL_SERVER_ERROR;
+                        }
+                        if let Some(val) = headers.get("X-MergeMint-Signature") {
+                            *sig.lock().await = val.to_str().unwrap_or_default().to_string();
+                        }
+                        *b.lock().await = body.to_vec();
+                        StatusCode::OK
+                    }
+                },
+            ),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, receiver_app).await.unwrap();
+        });
+
+        let (queue, worker) = spawn_delivery_queue(
+            local_test_client(),
+            RetryConfig {
+                max_attempts: 5,
+                initial_delay: Duration::from_millis(5),
+                backoff_factor: 1.0,
+                max_delay: Duration::from_millis(10),
+            },
+            8,
+        );
+
+        let secret = "queue-secret";
+        let payload = test_payload();
+        assert!(queue.enqueue(DeliveryJob {
+            subscription: test_subscription(format!("http://{addr}/queue")),
+            payload: payload.clone(),
+        }));
+
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        worker.abort();
+
+        assert_eq!(attempts.load(Ordering::SeqCst), 3);
+        let sig_header = captured_sig.lock().await.clone();
+        let sig_hex = sig_header.strip_prefix("sha256=").unwrap();
+        let raw = captured_body.lock().await.clone();
+        assert!(verify_hmac_sha256(secret, &raw, sig_hex));
+    }
+
+    #[tokio::test]
+    async fn test_list_webhooks_requires_admin() {
+        let state = Arc::new(AppState {
+            db: new_shared_db(),
+            postgres: None,
+            idempotency: crate::db::new_shared_idempotency_store(),
+            rate_limiter: new_shared_rate_limiter(),
+            bounty_broadcast: tokio::sync::broadcast::channel(16).0,
+            leaderboard_cache: crate::routes::leaderboard::new_leaderboard_cache(),
+            sse_keep_alive_duration: std::time::Duration::from_secs(15),
+            webhook_guard: Default::default(),
+            sse_limiter: Default::default(),
+        });
+        add_webhook_subscription(
+            &state.db,
+            "sub-admin".to_string(),
+            "https://example.com/hook".to_string(),
+            "secret".to_string(),
+            vec!["*".to_string()],
+        );
+        let router = Router::new()
+            .route("/webhooks", get(list_webhooks_route))
+            .with_state(state);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, router).await.unwrap();
+        });
+
+        let client = reqwest::Client::new();
+        let resp = client
+            .get(format!("http://{addr}/webhooks"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+        std::env::set_var("ADMIN_TOKEN", "test-admin-token");
+        let resp = client
+            .get(format!("http://{addr}/webhooks"))
+            .header("x-admin-token", "test-admin-token")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let subs: Vec<WebhookSubscription> =
+            serde_json::from_slice(&resp.bytes().await.unwrap()).unwrap();
+        assert_eq!(subs.len(), 1);
     }
 }

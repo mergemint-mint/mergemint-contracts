@@ -34,6 +34,10 @@ use utoipa::OpenApi;
         crate::notifications::unsubscribe_email,
         crate::webhooks::list_subscriptions_route,
         crate::webhooks::get_subscription_route,
+        crate::routes::reward_tokens::get_reward_tokens,
+        crate::webhooks::create_webhook,
+        crate::webhooks::list_webhooks,
+        crate::webhooks::delete_webhook,
     ),
     components(schemas(
         crate::db::Bounty,
@@ -60,10 +64,16 @@ use utoipa::OpenApi;
         crate::webhooks::FailedWebhookDelivery,
         crate::webhooks::FailedWebhookPage,
         crate::notifications::CreateEmailSubscriptionRequest,
+        crate::routes::reward_tokens::RewardToken,
+        crate::routes::reward_tokens::RewardTokensResponse,
+        crate::webhooks::CreateWebhookRequest,
+        crate::webhooks::Webhook,
     )),
     tags(
         (name = "bounties", description = "Bounty listing and live updates"),
-        (name = "notifications", description = "Email notification subscriptions")
+        (name = "notifications", description = "Email notification subscriptions"),
+        (name = "reward-tokens", description = "On-chain reward token allowlist"),
+        (name = "webhooks", description = "Webhook endpoint registration and delivery")
     )
 )]
 pub struct ApiDoc;
