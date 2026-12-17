@@ -7,6 +7,21 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.1.1](https://github.com/mergemint-mint/mergemint-contracts/compare/contract-v1.1.0...contract-v1.1.1) (2026-12-17)
+
+
+### Fixed
+
+* start stricter TypeScript compiler options ([#1467](https://github.com/mergemint-mint/mergemint-contracts/issues/1467)) ([d1b5fdd](https://github.com/mergemint-mint/mergemint-contracts/commit/d1b5fddf67821d7de661e527d0268b2129e07ee6))
+* start: add conventional commit policy configuration ([#1455](https://github.com/mergemint-mint/mergemint-contracts/issues/1455)) ([233e495](https://github.com/mergemint-mint/mergemint-contracts/commit/233e49507f10d620e9680116a232f9fd146d649b))
+* start: add dev and docs Makefile entrypoints ([#1456](https://github.com/mergemint-mint/mergemint-contracts/issues/1456)) ([68e200a](https://github.com/mergemint-mint/mergemint-contracts/commit/68e200ab2f6108fbffb2c4eee1c781f094588147))
+* start: add explicit auto-fix runner ([#1457](https://github.com/mergemint-mint/mergemint-contracts/issues/1457)) ([3a6a2b6](https://github.com/mergemint-mint/mergemint-contracts/commit/3a6a2b672bc5a33d4a2a633ca6238074416a7d43))
+* start: add shared VS Code extension and formatting recommendations ([#1458](https://github.com/mergemint-mint/mergemint-contracts/issues/1458)) ([4e445e4](https://github.com/mergemint-mint/mergemint-contracts/commit/4e445e407b860d8402efa080a15b27355d46c4dd))
+* start: prepare React package release peers and checklist ([#1448](https://github.com/mergemint-mint/mergemint-contracts/issues/1448)) ([1974d18](https://github.com/mergemint-mint/mergemint-contracts/commit/1974d186c6169791bb4dec6e50505547b61e2d54))
+* start: start claim transaction lifecycle hook ([#1446](https://github.com/mergemint-mint/mergemint-contracts/issues/1446)) ([8c516ee](https://github.com/mergemint-mint/mergemint-contracts/commit/8c516ee6708d1d51a10b2bfecd2e7621368e3652))
+* start: start headless bounty detail component ([#1447](https://github.com/mergemint-mint/mergemint-contracts/issues/1447)) ([b1ed962](https://github.com/mergemint-mint/mergemint-contracts/commit/b1ed962e26f0efc121df15ead7d47fad620e6b4d))
+* start: start SDK backed React bounty list ([#1445](https://github.com/mergemint-mint/mergemint-contracts/issues/1445)) ([2a17704](https://github.com/mergemint-mint/mergemint-contracts/commit/2a17704fd006b575e0f75a9a72a177e81ddb46ee))
+
 ## [1.1.0](https://github.com/mergemint-mint/mergemint-contracts/compare/contract-v1.0.0...contract-v1.1.0) (2026-11-30)
 
 
