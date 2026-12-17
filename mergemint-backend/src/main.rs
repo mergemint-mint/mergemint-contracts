@@ -155,16 +155,19 @@ use routes::bounties::{
     bounty_stream, claim_bounty, export_bounties_csv, get_bounty_route, list_bounties,
     list_bounties_by_assignee,
 };
+use rate_limit::{rate_limit_middleware, RateLimitConfig, RateLimiter};
 use routes::feed::open_bounties_feed;
 use routes::leaderboard::get_leaderboard_route;
 use routes::reputation::get_reputation_history;
+use routes::reward_tokens::get_reward_tokens_route;
 use routes::tx::{
     new_shared_rate_limiter, query_audit_logs, resolve_dispute, self_claim, AppState,
 };
 use security_headers::{security_headers, SecurityHeadersConfig};
 use webhooks::{
-    create_subscription_route, delete_subscription_route, get_subscription_route,
-    list_failed_webhooks_route, list_subscriptions_route, replay_webhook_route,
+    create_subscription_route, create_webhook_route, delete_subscription_route,
+    delete_webhook_route, get_subscription_route, list_failed_webhooks_route,
+    list_subscriptions_route, list_webhooks_route, replay_webhook_route,
     start_webhook_dispatcher, RetryConfig, SsrfPolicy, WebhookClient, WebhookTargetGuard,
 };
 
@@ -463,8 +466,11 @@ async fn main() {
     // guard.
     let webhook_client = WebhookClient::new(webhook_guard, Duration::from_secs(10))
         .expect("failed to build webhook HTTP client");
-    let _webhook_dispatcher =
-        start_webhook_dispatcher(state.clone(), webhook_client, RetryConfig::from_env());
+    let _webhook_dispatcher = start_webhook_dispatcher(
+        state.clone(),
+        webhook_client,
+        RetryConfig::from_env().with_max_attempts(5),
+    );
     let _email_notifier = start_email_notifier(state.clone());
     let _deadline_reminder_job = start_deadline_reminder_job(
         state.clone(),
@@ -473,6 +479,7 @@ async fn main() {
     );
 
     let metrics = Arc::new(Metrics::new().with_sse_limiter(sse_limiter));
+    let rate_limiter = Arc::new(RateLimiter::new(RateLimitConfig::from_env()));
 
     let admin_routes = Router::new()
         .route("/audit-logs", get(query_audit_logs))
@@ -519,6 +526,7 @@ async fn main() {
             get(get_reputation_history),
         )
         .route("/stats", get(routes::stats::get_stats_route))
+        .route("/api/reward-tokens", get(get_reward_tokens_route))
         // ── Bounty push channel (#482) ─────────────────────────────────────
         .route("/bounties/:id/claim", post(claim_bounty))
         .route("/bounties/stream", get(bounty_stream))
@@ -531,6 +539,11 @@ async fn main() {
             "/webhooks/subscriptions/:id",
             get(get_subscription_route).delete(delete_subscription_route),
         )
+        .route(
+            "/webhooks",
+            post(create_webhook_route).get(list_webhooks_route),
+        )
+        .route("/webhooks/:id", axum::routing::delete(delete_webhook_route))
         .nest("/admin", admin_routes)
         .route(
             "/notifications/subscriptions",
@@ -551,6 +564,14 @@ async fn main() {
         // Records a per-route request counter and latency histogram, labelled
         // by the matched route and response status.
         .layer(middleware::from_fn_with_state(metrics, track_metrics))
+        // ── Rate limiting (#1403) ──────────────────────────────────────────
+        //
+        // Applied after metrics so 429 responses are counted, and around all
+        // read and write routes (including admin routes).
+        .layer(middleware::from_fn_with_state(
+            rate_limiter,
+            rate_limit_middleware,
+        ))
         // ── Request correlation IDs (#486, #1406) ──────────────────────────
         //
         // `structured_request_logging` reads (or generates) the trace ID,
@@ -1222,6 +1243,9 @@ mod tests {
             "/stats",
             "/webhooks/subscriptions",
             "/webhooks/subscriptions/{id}",
+            "/webhooks",
+            "/webhooks/{id}",
+            "/api/reward-tokens",
         ] {
             assert!(doc.paths.paths.contains_key(path), "missing {path}");
         }
@@ -1287,7 +1311,10 @@ mod tests {
             .route("/stats", get(routes::stats::get_stats_route))
             .route("/webhooks/subscriptions", get(list_subscriptions_route))
             .route("/webhooks/subscriptions/:id", get(get_subscription_route))
+            .route("/webhooks", get(list_webhooks_route))
+            .route("/api/reward-tokens", get(get_reward_tokens_route))
             .with_state(state);
+>>>> End of SEARCH/REPLACE block.
         let openapi = ApiDoc::openapi();
         let assignee_uri = format!("/bounties/assignee/{address}");
 
@@ -1303,6 +1330,8 @@ mod tests {
                 "/webhooks/subscriptions/sub-1",
                 "/webhooks/subscriptions/{id}",
             ),
+            ("/webhooks", "/webhooks"),
+            ("/api/reward-tokens", "/api/reward-tokens"),
         ] {
             let response = app
                 .clone()

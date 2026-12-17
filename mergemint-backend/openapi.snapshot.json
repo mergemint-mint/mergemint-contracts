@@ -452,6 +452,28 @@
         ],
         "type": "object"
       },
+      "RewardToken": {
+        "description": "A token from the on-chain reward token allowlist, used to populate the\nfrontend `TokenSelector`.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "decimals": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "symbol",
+          "decimals"
+        ],
+        "type": "object"
+      },
       "SortOrder": {
         "description": "Direction applied to the selected [`BountySortField`]. Whitelisted the same\nway, so only `asc` / `desc` are ever accepted.",
         "enum": [
@@ -571,6 +593,32 @@
         "required": [
           "xdr",
           "estimated_fee"
+        ],
+        "type": "object"
+      },
+      "CreateWebhookRequest": {
+        "description": "Request body for `POST /webhooks`.",
+        "properties": {
+          "event_mask": {
+            "description": "Event names this webhook receives; `\"*\"` or an empty list means all.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "secret": {
+            "description": "Shared secret used to sign webhook payloads.",
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTPS URL of the webhook receiver.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "event_mask",
+          "secret"
         ],
         "type": "object"
       },
@@ -1359,6 +1407,61 @@
         ]
       }
     },
+    "/reward-tokens": {
+      "get": {
+        "description": "Returns the on-chain reward token allowlist as `[{ address, symbol, decimals }]`.\nThe result is fetched from the contract's `get_reward_tokens` query and cached\nfor 5 minutes.",
+        "operationId": "get_reward_tokens",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RewardToken"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Reward token allowlist"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the caller may retry.",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Internal server error"
+          }
+        },
+        "summary": "`GET /reward-tokens`",
+        "tags": [
+          "tokens"
+        ]
+      }
+    },
     "/notifications/subscriptions": {
       "post": {
         "operationId": "create_email_subscription",
@@ -1679,6 +1782,186 @@
         ]
       }
     },
+    "/webhooks": {
+      "get": {
+        "description": "Admin-only listing of all registered webhook endpoints.",
+        "operationId": "list_webhooks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookSubscription"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Registered webhooks"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Caller is not an admin"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the caller may retry.",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "`GET /webhooks`",
+        "tags": [
+          "webhooks"
+        ]
+      },
+      "post": {
+        "description": "Registers a webhook endpoint. The URL must be HTTPS and have a valid host;\nHTTP URLs are rejected with 400.",
+        "operationId": "create_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscription"
+                }
+              }
+            },
+            "description": "Webhook registered"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Invalid URL or request body"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the caller may retry.",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "`POST /webhooks`",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/webhooks/{id}": {
+      "delete": {
+        "operationId": "delete_webhook",
+        "parameters": [
+          {
+            "description": "Webhook identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Webhook removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Webhook not found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppError"
+                }
+              }
+            },
+            "description": "Rate limit exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the caller may retry.",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "`DELETE /webhooks/{id}`",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
     "/webhooks/subscriptions": {
       "get": {
         "operationId": "list_subscriptions_route",
@@ -1754,6 +2037,14 @@
     {
       "description": "Email notification subscriptions",
       "name": "notifications"
+    },
+    {
+      "description": "Reward token allowlist",
+      "name": "tokens"
+    },
+    {
+      "description": "Webhook endpoint management",
+      "name": "webhooks"
     }
   ]
 }

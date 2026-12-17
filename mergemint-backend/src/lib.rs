@@ -11,6 +11,7 @@ pub mod logging;
 pub mod notifications;
 pub mod openapi;
 pub mod rate_limit;
+pub mod reward_tokens;
 pub mod routes;
 pub mod security_headers;
 pub mod sse_limit;
