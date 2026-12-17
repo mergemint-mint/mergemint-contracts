@@ -1,11 +1,11 @@
 [advisories]
-yanked = "warn"
+yanked = "deny"
 # Advisory database is checked for the whole graph, but only direct workspace
 # dependencies are treated as errors for informational advisories. Most of the
 # crates below arrive transitively through soroban-sdk / stellar-cli and cannot
 # be upgraded independently; each ignored ID has a matching entry in
 # .cargo/audit.toml with the reason it is temporarily accepted.
-unmaintained = "workspace"
+unmaintained = "deny"
 unsound = "workspace"
 ignore = [
     "RUSTSEC-2024-0436",
@@ -59,7 +59,7 @@ license-files = [
 ]
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "deny"
 wildcards = "allow"
 deny = []
 skip = []

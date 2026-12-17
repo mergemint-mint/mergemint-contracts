@@ -17,14 +17,16 @@ jobs:
     steps:
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
-          # Issues: stale after 60 days, close after 90 days
+          # Issues: stale after 60 days, close after 14 more days
           days-before-issue-stale: 60
-          days-before-issue-close: 30
+          days-before-issue-close: 14
           stale-issue-label: stale
+          close-issue-label: wontfix
           stale-issue-message: >
             This issue has been automatically marked as stale due to 60 days of
-            inactivity. It will be closed in 30 days unless there is new activity.
-            If this issue is still relevant, please leave a comment or reopen it.
+            inactivity. It will be closed in 14 days unless there is new activity.
+            If this issue is still relevant, please leave a comment or remove the
+            stale label.
           close-issue-message: >
             This issue has been closed due to inactivity. If it is still relevant,
             please reopen it or create a new issue with updated context.

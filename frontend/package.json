@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --port 3000 --strictPort",
     "build": "vite build",
+    "size": "size-limit",
+    "bundle:check": "npm run build && size-limit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
@@ -14,6 +16,23 @@
     "test:visual": "playwright test -c playwright.visual.config.ts",
     "test:visual:update": "playwright test -c playwright.visual.config.ts --update-snapshots"
   },
+  "size-limit": [
+    {
+      "name": "initial bundle",
+      "path": "dist/assets/index-*.js",
+      "limit": "150 kB"
+    },
+    {
+      "name": "any chunk",
+      "path": "dist/assets/*.js",
+      "limit": "150 kB"
+    },
+    {
+      "name": "css",
+      "path": "dist/assets/*.css",
+      "limit": "50 kB"
+    }
+  ],
   "dependencies": {
     "dompurify": "^3.4.17",
     "lucide-react": "^0.460.0",
@@ -26,6 +45,7 @@
     "@axe-core/playwright": "^4.13.0",
     "@fontsource/inter": "^5.3.0",
     "@playwright/test": "^1.45.0",
+    "@size-limit/file": "^11.1.6",
     "@storybook/addon-a11y": "^8.6.14",
     "@storybook/addon-essentials": "^8.6.14",
     "@storybook/react": "^8.6.14",
@@ -38,6 +58,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "@vitest/coverage-v8": "^2.1.9",
     "jsdom": "^24.1.3",
+    "size-limit": "^11.1.6",
     "storybook": "^8.6.14",
     "terser": "^5.36.0",
     "typescript": "^5.9.3",

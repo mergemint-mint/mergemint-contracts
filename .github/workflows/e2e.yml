@@ -1,0 +1,205 @@
+name: E2E Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    env:
+      CI: true
+      E2E_BASE_URL: http://localhost:4173
+      MOCK_API_PORT: 4010
+      VITE_API_BASE_URL: http://localhost:4010
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Start mock backend server
+        working-directory: .
+        run: |
+          cat > mock-server.mjs <<'EOF'
+          import http from 'node:http';
+
+          const PORT = Number(process.env.MOCK_API_PORT || 4010);
+
+          const json = (res, status, body) => {
+            res.writeHead(status, {
+              'Content-Type': 'application/json',
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+              'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+            });
+            res.end(JSON.stringify(body));
+          };
+
+          const server = http.createServer((req, res) => {
+            const url = new URL(req.url, `http://localhost:${PORT}`);
+            const path = url.pathname;
+
+            if (req.method === 'OPTIONS') {
+              res.writeHead(204, {
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+                'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+              });
+              res.end();
+              return;
+            }
+
+            if (path === '/health' || path === '/api/health') {
+              return json(res, 200, { status: 'ok' });
+            }
+
+            if (path === '/api/contracts' || path === '/contracts') {
+              return json(res, 200, { contracts: [], total: 0 });
+            }
+
+            if (path.startsWith('/api/contracts/') || path.startsWith('/contracts/')) {
+              const id = path.split('/').filter(Boolean).pop();
+              return json(res, 200, {
+                id,
+                name: `Contract ${id}`,
+                status: 'active',
+                createdAt: new Date().toISOString(),
+              });
+            }
+
+            if (path === '/api/events' || path === '/events') {
+              return json(res, 200, { events: [], total: 0 });
+            }
+
+            if (path === '/api/users/me' || path === '/users/me') {
+              return json(res, 200, {
+                id: 'test-user',
+                name: 'Test User',
+                email: 'test@example.com',
+              });
+            }
+
+            return json(res, 200, {});
+          });
+
+          server.listen(PORT, '127.0.0.1', () => {
+            console.log(`Mock backend listening on http://127.0.0.1:${PORT}`);
+          });
+
+          const shutdown = () => server.close(() => process.exit(0));
+          process.on('SIGTERM', shutdown);
+          process.on('SIGINT', shutdown);
+          EOF
+          nohup node mock-server.mjs > mock-server.log 2>&1 &
+          echo $! > mock-server.pid
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:${MOCK_API_PORT}/health" > /dev/null; then
+              echo "Mock backend is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Mock backend failed to start"
+          cat mock-server.log
+          exit 1
+
+      - name: Start frontend preview server
+        run: |
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          echo $! > preview.pid
+          for i in $(seq 1 30); do
+            if curl -sf "${E2E_BASE_URL}" > /dev/null; then
+              echo "Preview server is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Preview server failed to start"
+          cat preview.log
+          exit 1
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results/**/trace*.zip
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload Playwright screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-screenshots
+          path: frontend/test-results/**/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload Playwright videos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-videos
+          path: frontend/test-results/**/*.webm
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload Playwright HTML report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stop servers
+        if: always()
+        working-directory: .
+        run: |
+          for pidfile in mock-server.pid frontend/preview.pid; do
+            if [ -f "$pidfile" ]; then
+              kill "$(cat "$pidfile")" 2>/dev/null || true
+            fi
+          done
+          if [ -f mock-server.log ]; then
+            echo "--- mock server log ---"
+            cat mock-server.log
+          fi
+          if [ -f frontend/preview.log ]; then
+            echo "--- preview server log ---"
+            cat frontend/preview.log
+          fi
