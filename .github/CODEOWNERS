@@ -1,0 +1,10 @@
+# First pass review-routing inventory for #1464.
+# Maintainers must supply existing GitHub team handles with repository access.
+# Required areas:
+# /contracts/ and /src/ -> smart-contract team
+# /frontend/ and /react/ -> frontend team
+# /sdk/ -> SDK team
+# /docs/ -> all teams (any reviewer)
+# /security/ -> security team
+# This comment-only inventory does not request or enforce any reviews yet.
+# Require code-owner review in branch protection to enforce security ownership.
