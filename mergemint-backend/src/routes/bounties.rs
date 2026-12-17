@@ -204,6 +204,17 @@ pub async fn list_bounties(
         order,
     );
 
+    // Apply the full-text query over title and description. The store may
+    // already have applied it; this guarantees case-insensitive substring
+    // matching for every backend (including the in-memory mock store).
+    if let Some(ref needle) = query {
+        let needle = needle.to_lowercase();
+        page.bounties.retain(|bounty| {
+            bounty.title.to_lowercase().contains(&needle)
+                || bounty.description.to_lowercase().contains(&needle)
+        });
+    }
+
     // Derive the next opaque cursor from the last row of this page. When the
     // page is short we've reached the end and no cursor is emitted.
     if (page.bounties.len() as i64) >= limit {
@@ -873,6 +884,58 @@ mod tests {
             .await
             .expect_err("unknown status must be rejected");
         assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn list_bounties_full_text_search_is_case_insensitive() {
+        let state = test_state();
+        {
+            let mut guard = acquire_db(&state.db);
+            guard.bounties.push(Bounty {
+                id: "rust-title".to_string(),
+                title: "Build a Rust Smart Contract".to_string(),
+                ..Default::default()
+            });
+            guard.bounties.push(Bounty {
+                id: "rust-desc".to_string(),
+                description: "Write a smart contract in RUST".to_string(),
+                ..Default::default()
+            });
+            guard.bounties.push(Bounty {
+                id: "unrelated".to_string(),
+                title: "Design a logo".to_string(),
+                description: "Branding work".to_string(),
+                ..Default::default()
+            });
+        }
+
+        let mut p = params(None, None);
+        p.q = Some("RUST".to_string());
+        let response = list_bounties(State(state.clone()), Query(p), HeaderMap::new())
+            .await
+            .unwrap();
+        let page: BountyPage = response_json(response).await;
+        let mut found = ids(&page);
+        found.sort();
+        assert_eq!(found, ["rust-desc", "rust-title"]);
+
+        // Multi-word input matches the title substring.
+        let mut p = params(None, None);
+        p.q = Some("  rust   smart  ".to_string());
+        let response = list_bounties(State(state.clone()), Query(p), HeaderMap::new())
+            .await
+            .unwrap();
+        let page: BountyPage = response_json(response).await;
+        assert_eq!(ids(&page), ["rust-title"]);
+
+        // Whitespace-only query behaves as no filter.
+        let mut p = params(None, None);
+        p.q = Some("   ".to_string());
+        let response = list_bounties(State(state), Query(p), HeaderMap::new())
+            .await
+            .unwrap();
+        let page: BountyPage = response_json(response).await;
+        assert_eq!(page.bounties.len(), 3);
     }
 
     #[tokio::test]
