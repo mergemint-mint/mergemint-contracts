@@ -4723,3 +4723,5 @@ fn test_1193_accept_rejected_after_bounty_becomes_terminal() {
 
     client.accept_bounty_ownership(&new_owner, &bounty_id);
 }
+
+mod resolve_dispute_symbol_tests;
