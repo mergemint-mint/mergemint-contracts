@@ -138,3 +138,67 @@ Polling listener for status transitions:
 const bounty = await sdk.getBounty(bountyId);
 console.log(`Current status: ${bounty?.status}`);
 ```
+
+### 11. Cancel a Bounty
+Creator cancels an open bounty and gets the escrowed reward refunded. See [`sdk/examples/11-cancel-bounty.ts`](../sdk/examples/11-cancel-bounty.ts).
+> `cancelBounty` is currently exposed by the mock SDK (`sdk/src/mock.ts`); the live client follows the same signature.
+```typescript
+try {
+  // Build the cancel_bounty transaction; the creator must sign it.
+  const txXdr = await sdk.cancelBounty(creatorAddress, bountyId, creatorAddress);
+  console.log('Sign and submit:', txXdr);
+} catch (err) {
+  if (err instanceof MergeMintSdkError) {
+    // e.g. bounty already claimed or caller is not the creator
+    console.error(`Cancel failed [${err.code}]: ${err.message}`);
+  } else throw err;
+}
+```
+
+### 12. Raise a Dispute
+Creator or contributor flags a bounty for arbitration. See [`sdk/examples/12-raise-dispute.ts`](../sdk/examples/12-raise-dispute.ts).
+> `raiseDispute` maps to the contract's dispute entry point; confirm it is available in your SDK version.
+```typescript
+try {
+  // Either party to the bounty can open the dispute.
+  const txXdr = await sdk.raiseDispute(callerAddress, bountyId, callerAddress);
+  console.log('Sign and submit:', txXdr);
+} catch (err) {
+  if (err instanceof MergeMintSdkError) {
+    console.error(`Dispute failed [${err.code}]: ${err.message}`);
+  } else throw err;
+}
+```
+
+### 13. Resolve a Dispute
+Arbitrator settles a dispute: `"complete"` pays the assignees, `"cancel"` refunds the creator. See [`sdk/examples/13-resolve-dispute.ts`](../sdk/examples/13-resolve-dispute.ts).
+```typescript
+try {
+  // Only the configured arbitrator may resolve.
+  const txXdr = await sdk.resolveDispute(arbitratorAddress, bountyId, 'complete', arbitratorAddress);
+  console.log('Sign and submit:', txXdr);
+} catch (err) {
+  if (err instanceof MergeMintSdkError) {
+    console.error(`Resolve failed [${err.code}]: ${err.message}`);
+  } else throw err;
+}
+```
+
+### 14. Watch a Bounty
+Subscribe to state changes via SSE (falls back to polling). See [`sdk/examples/14-watch-bounty.ts`](../sdk/examples/14-watch-bounty.ts).
+```typescript
+import { watchBounty, MergeMintSdkError } from '@mergemint/sdk';
+
+const unsubscribe = watchBounty(sdk, bountyId, (bounty, error) => {
+  if (error) {
+    // Network/RPC errors are surfaced here instead of thrown.
+    const code = error instanceof MergeMintSdkError ? error.code : 'UNKNOWN';
+    console.error(`Watch error [${code}]: ${error.message}`);
+    return;
+  }
+  console.log(`Status: ${bounty?.status}`);
+}, { pollIntervalMs: 5000, debounceMs: 500 });
+
+// Stop watching when done.
+setTimeout(unsubscribe, 60_000);
+```
