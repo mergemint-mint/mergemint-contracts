@@ -6,11 +6,12 @@
 # the last release of each component and opens (or updates) one release PR per
 # component:
 #
-#   component | path              | tag             | changelog
-#   ----------|-------------------|-----------------|-------------------------------
-#   contract  | . (root crate)    | contract-vX.Y.Z | CHANGELOG.md
-#   backend   | mergemint-backend | backend-vX.Y.Z  | mergemint-backend/CHANGELOG.md
-#   sdk       | sdk               | sdk-vX.Y.Z      | sdk/CHANGELOG.md
+#   component | path              | tag              | changelog
+#   ----------|-------------------|------------------|-------------------------------
+#   contract  | . (root crate)    | contract-vX.Y.Z  | CHANGELOG.md
+#   backend   | mergemint-backend | backend-vX.Y.Z   | mergemint-backend/CHANGELOG.md
+#   sdk       | sdk               | sdk-vX.Y.Z       | sdk/CHANGELOG.md
+#   frontend  | frontend          | frontend-vX.Y.Z  | frontend/CHANGELOG.md
 #
 # Merging a release PR tags the commit and creates a GitHub release. When the
 # SDK is released, the `publish-sdk` job calls `sdk-publish.yml` to publish it

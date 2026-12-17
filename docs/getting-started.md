@@ -1,65 +1,237 @@
 # Getting Started with MergeMint Contracts
 
+This guide walks you from a fresh machine to a running local stack and your first
+pull request. Every command is copy-paste ready for macOS, Linux, and Windows
+(via WSL). If something goes wrong, check the
+[Contributor FAQ](contributor-faq.md) first.
+
 ## Prerequisites
 
-- Rust (stable): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
-- Stellar CLI: `cargo install stellar-cli`
-- WASM target: `rustup target add wasm32-unknown-unknown`
+| Tool | Version | Why |
+|---|---|---|
+| Rust | pinned by `rust-toolchain.toml` (installed via [rustup](https://rustup.rs)) | Contracts, SDK, and backend |
+| `wasm32v1-none` target | installed via `rustup target add` | Soroban contract compilation |
+| Stellar CLI | `23.0.1` | Deploying and invoking contracts |
+| Node.js / npm | Node 20 (LTS) / npm 10+ | Frontend |
+| Docker + Compose v2 | latest | Optional full-stack local network |
 
-## Setup
+Verify what you have:
 
-1. **Generate testnet account:**
+```bash
+rustc --version
+cargo --version
+stellar --version
+node --version
+npm --version
+docker compose version
+```
+
+## Fork and Clone
+
+Fork the repository on GitHub first, then clone **your fork** and add the
+upstream remote.
+
+### macOS and Linux
+
+```bash
+git clone https://github.com/<your-username>/mergemint-contracts.git
+cd mergemint-contracts
+git remote add upstream https://github.com/mergemint-mint/mergemint-contracts.git
+```
+
+### Windows (WSL)
+
+Install WSL 2 with Ubuntu from an elevated PowerShell prompt, then run the same
+commands inside the WSL shell:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+```bash
+# inside the Ubuntu WSL shell
+sudo apt-get update && sudo apt-get install -y build-essential curl git
+git clone https://github.com/<your-username>/mergemint-contracts.git
+cd mergemint-contracts
+git remote add upstream https://github.com/mergemint-mint/mergemint-contracts.git
+```
+
+> Keep the repository inside the WSL filesystem (for example `~/src/`) rather
+> than under `/mnt/c/` — builds are dramatically faster there.
+
+## Toolchain Setup
+
+The repository pins its Rust toolchain in `rust-toolchain.toml`; `rustup`
+installs and selects it automatically the first time you run `cargo` inside the
+repo.
+
+### macOS
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+source "$HOME/.cargo/env"
+rustup target add wasm32v1-none
+cargo install --locked stellar-cli --version 23.0.1
+# Node 20 via Homebrew (or nvm)
+brew install node@20
+```
+
+### Linux (Ubuntu 22.04 / Debian)
+
+```bash
+sudo apt-get update && sudo apt-get install -y build-essential curl git pkg-config libssl-dev
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+source "$HOME/.cargo/env"
+rustup target add wasm32v1-none
+cargo install --locked stellar-cli --version 23.0.1
+# Node 20 via NodeSource
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs
+```
+
+### Windows (WSL)
+
+Run the Linux instructions above inside your Ubuntu WSL shell. Docker Desktop
+with the WSL 2 backend is the easiest way to get `docker compose` working there.
+
+Confirm the pinned toolchain and target:
+
+```bash
+rustup show
+rustup target list --installed | grep wasm32v1-none
+```
+
+## Running All Test Suites
+
+Run these from the repository root unless noted otherwise.
+
+### Contracts
+
+> **Note:** Soroban contract tests run against the compiled WASM. Build the
+> contract before running tests so the test harness picks up the latest binary.
+
+```bash
+cargo build --release --target wasm32v1-none
+cargo test
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+```
+
+### SDK
+
+```bash
+cargo test --manifest-path sdk/Cargo.toml
+```
+
+### Frontend
+
+```bash
+cd mergemint-frontend
+npm ci
+npm run lint
+npm test -- --run
+npm run build
+cd ..
+```
+
+### Backend
+
+```bash
+cargo test --manifest-path mergemint-backend/Cargo.toml
+```
+
+### Integration scripts
+
+With the Docker stack running (see [Full Stack (Docker)](#full-stack-docker)):
+
+```bash
+docker compose up --build --wait
+./scripts/integration-test.sh
+```
+
+If a suite fails, see the [Contributor FAQ](contributor-faq.md) for common
+causes (missing WASM target, stale toolchain, port conflicts).
+
+## Making a First Change
+
+1. **Create a branch** off an up-to-date `main`:
+
+   ```bash
+   git fetch upstream
+   git checkout -b fix/short-description upstream/main
+   ```
+
+2. **Make your edit** and keep the change focused.
+
+3. **Run the relevant tests** (at minimum `cargo fmt --check`,
+   `cargo clippy --all-targets -- -D warnings`, and `cargo test`).
+
+4. **Commit using a conventional commit message**, for example:
+
+   ```bash
+   git add .
+   git commit -m "docs: rewrite getting-started with complete cross-platform quickstart"
+   ```
+
+5. **Push and open a pull request** against `mergemint-mint/mergemint-contracts:main`:
+
+   ```bash
+   git push -u origin fix/short-description
+   ```
+
+   Then open the PR on GitHub and fill in the template.
+
+---
+
+## Deploying to Testnet
+
+1. **Generate a testnet account:**
+
    ```bash
    stellar keys generate testnet-account
    ```
 
-2. **Fund with Friendbot:**
+2. **Fund it with Friendbot:**
+
    ```bash
    stellar account fund testnet-account --network testnet
    ```
 
-3. **Build contract:**
+3. **Build the contract:**
+
    ```bash
-   cargo build --release --target wasm32-unknown-unknown
+   cargo build --release --target wasm32v1-none
    ```
 
-## Deploy to Testnet
+4. **Deploy:**
 
-```bash
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/mergemint_contracts.wasm \
-  --network testnet \
-  --source-account testnet-account
-```
+   ```bash
+   stellar contract deploy \
+     --wasm target/wasm32v1-none/release/mergemint_contracts.wasm \
+     --network testnet \
+     --source-account testnet-account
+   ```
 
-Save the contract ID from output.
+   Save the contract ID from the output.
 
-## Test Contract
+5. **Invoke an example bounty:**
 
-> **Note:** Soroban contract tests run against the compiled WASM. Build the contract before running tests so the test harness picks up the latest binary.
+   ```bash
+   stellar contract invoke \
+     --id <CONTRACT_ID> \
+     --network testnet \
+     --source-account testnet-account \
+     -- create_bounty \
+     --creator testnet-account \
+     --title "Fix_bug" \
+     --description "Fix_auth_issue" \
+     --reward_amount 1000000 \
+     --reward_token <USDC_ADDRESS> \
+     --min_reputation 0
+   ```
 
-```bash
-cargo build --release --target wasm32-unknown-unknown
-cargo test
-```
-
-## Deploy Example Bounty
-
-```bash
-stellar contract invoke \
-  --id <CONTRACT_ID> \
-  --network testnet \
-  --source-account testnet-account \
-  -- create_bounty \
-  --creator testnet-account \
-  --title "Fix_bug" \
-  --description "Fix_auth_issue" \
-  --reward_amount 1000000 \
-  --reward_token <USDC_ADDRESS> \
-  --min_reputation 0
-```
-
-Replace `<CONTRACT_ID>` with your deployed contract ID and `<USDC_ADDRESS>` with actual token address.
+   Replace `<CONTRACT_ID>` with your deployed contract ID and `<USDC_ADDRESS>`
+   with the actual token address.
 
 ---
 
@@ -139,5 +311,13 @@ A `Makefile` is also provided with convenience targets — run `make help` (or j
 
 ## Troubleshooting
 
-If you encounter issues with account funding, network passphrases, contract TTL expiry, or parameter syntax, see the [Stellar CLI Troubleshooting Guide](troubleshooting.md).
+If you encounter issues with account funding, network passphrases, contract TTL expiry, or parameter syntax, see the [Stellar CLI Troubleshooting Guide](troubleshooting.md). For contributor workflow questions (toolchain, tests, CI, PRs), see the [Contributor FAQ](contributor-faq.md).
+
+To check that all documentation links are valid:
+
+```bash
+make docs-check
+# or, without make:
+lychee --offline docs/
+```
 
