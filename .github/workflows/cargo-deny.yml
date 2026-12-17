@@ -35,7 +35,7 @@ jobs:
           manifest-path: ${{ matrix.manifest }}
           log-level: warn
 
-      - name: Comment on PR if licenses fail
+      - name: Comment on PR if cargo-deny fails
         if: failure() && github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -45,5 +45,5 @@ jobs:
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: '❌ Cargo-deny checks failed. Please review dependencies for license compatibility and duplicate crate versions.\n\nRun locally: `cargo deny check` to see detailed output.'
+              body: '❌ Cargo-deny checks failed. Please review dependencies for license compatibility, unmaintained or yanked crates, and duplicate crate versions.\n\nRun locally: `cargo deny check` to see detailed output.'
             })

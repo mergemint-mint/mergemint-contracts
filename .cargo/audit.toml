@@ -3,6 +3,8 @@
 # Every entry is a transitive dependency of soroban-sdk / stellar-cli or the
 # proptest dev-dependency, and each has no semver-compatible fix available to
 # this repository. Remove an entry once the upstream crate graph is upgraded.
+# Keep this list in sync with the `advisories.ignore` list in `deny.toml` so
+# that `cargo audit --deny warnings` and `cargo deny check` agree.
 ignore = [
     # paste - unmaintained, pulled in by soroban-sdk.
     "RUSTSEC-2024-0436",
@@ -24,4 +26,28 @@ ignore = [
     "RUSTSEC-2026-0582",
     # rustix 1.1.5 via tempfile (patched in 1.1.6, blocked by the lockfile).
     "RUSTSEC-2026-0486",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0098",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0099",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0104",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0258",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0346",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0349",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0381",
+    # Transitive dependency of soroban-sdk / stellar-cli; no semver-compatible
+    # fix available to this repository (ignored in deny.toml as well).
+    "RUSTSEC-2026-0382",
 ]

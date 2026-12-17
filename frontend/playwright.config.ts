@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const externalServer = Boolean(process.env.E2E_BASE_URL);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -15,11 +16,16 @@ export default defineConfig({
     locale: "en-US",
     timezoneId: "UTC",
     trace: "on-first-retry",
+    screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  webServer: {
-    command: "npm run dev",
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-  },
+  // When E2E_BASE_URL is provided, the server is started externally (e.g. in CI),
+  // so Playwright should not attempt to launch its own webServer.
+  webServer: externalServer
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+      },
 });
