@@ -389,6 +389,13 @@
   color: var(--mm-error-fg);
 }
 
+/* DeadlineCountdown.tsx (warning state, < 24h remaining).
+ * Uses the warning text token: #8a5a00 on #ffffff is ~5.9:1 (light),
+ * #f0c673 on #17191c is ~10.9:1 (dark). The former text-amber-600 was ~3.2:1. */
+.deadline-countdown--warning {
+  color: var(--mm-warning-fg);
+}
+
 /* TopUpModal.tsx */
 .topup-modal-overlay {
   position: fixed;
