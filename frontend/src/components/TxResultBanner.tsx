@@ -30,7 +30,7 @@ export function TxResultBanner({ result, error, onRetry, retrying }: TxResultBan
   if (!result) return null;
 
   return (
-    <div className="tx-result-banner" aria-live="polite">
+    <div className="tx-result-banner" aria-live="polite" aria-atomic="true">
       Transaction submitted —{" "}
       <a
         href={explorerTxUrl(result.hash, result.network)}
