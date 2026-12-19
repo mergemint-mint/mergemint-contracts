@@ -359,4 +359,15 @@ export const api = {
   cancelBounty(id: string, creator: string): Promise<{ hash: string }> {
     return buildSignAndSubmit('/tx/cancel', { bountyId: id, creator }, creator);
   },
+  /**
+   * Submit a contributor metadata update (calls the contract's update_contributor_metadata).
+   * `metadata` is the off-chain metadata URI for the contributor profile.
+   */
+  updateContributorMetadata(contributor: string, metadata: string): Promise<{ hash: string }> {
+    return buildSignAndSubmit(
+      '/tx/contributor-metadata',
+      { contributor, metadata },
+      contributor
+    );
+  },
 };
