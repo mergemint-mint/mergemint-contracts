@@ -42,6 +42,45 @@ export function isValidDescriptionLength(value: string): boolean {
   return trimmed.length > 0 && trimmed.length <= DESCRIPTION_MAX_LENGTH;
 }
 
+export const METADATA_URI_MAX_LENGTH = 128;
+
+/**
+ * Validates that a contributor metadata URI is an absolute http(s) URL within the length cap.
+ * @param value The metadata URI string input
+ * @returns True if valid, false otherwise
+ */
+export function isValidMetadataUri(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > METADATA_URI_MAX_LENGTH) {
+    return false;
+  }
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns a user-facing error for a contributor metadata URI, or null when valid.
+ * @param value The metadata URI string input
+ * @returns Error message, or null if valid
+ */
+export function validateMetadataUri(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return "Metadata URI is required.";
+  }
+  if (trimmed.length > METADATA_URI_MAX_LENGTH) {
+    return `Metadata URI must be ${METADATA_URI_MAX_LENGTH} characters or less.`;
+  }
+  if (!isValidMetadataUri(trimmed)) {
+    return "Enter a valid http:// or https:// URL.";
+  }
+  return null;
+}
+
 /**
  * Validates that a title is a valid Soroban Symbol: 1-32 chars matching [a-zA-Z0-9_].
  * @param value The title string input
