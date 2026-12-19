@@ -7,10 +7,13 @@ import {
   validateDetailsStep,
   validateMilestonesStep,
   validateRewardStep,
+  validateVerifiersStep,
 } from "../../lib/validation";
 import type { RewardToken } from "../../types";
+import type { VerifiersStepErrors } from "../../lib/validation";
 import type { BountyDraftData, CreateBountyWizardProps, WizardStep } from "./types";
 import { RewardStep, validateRewardAmountForToken, type RewardStepValues } from "./RewardStep";
+import { VerifiersStep } from "./VerifiersStep";
 import "./CreateBountyWizard.css";
 
 export const CREATE_BOUNTY_DRAFT_KEY = "mergemint_create_bounty_draft";
@@ -223,6 +226,15 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
+      const verifiersValidation = validateVerifiersStep({
+        verifiers: formData.verifiers,
+        threshold: formData.threshold,
+      });
+      if (!verifiersValidation.valid) {
+        setFieldErrors(verifiersValidation.errors as Record<string, string>);
+        return;
+      }
+      setFieldErrors({});
       setSubmitting(true);
       setSubmitError(null);
 
@@ -487,63 +499,20 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
 
       {step === 4 && (
         <form className="wizard-step-body" data-testid="step-review" onSubmit={handleSubmit}>
-          <div className="wizard-field-group">
-            <label htmlFor="verifier">Verifiers</label>
-            {formData.verifiers.map((verifier, index) => (
-              <div key={index} className="wizard-verifier-row">
-                <input
-                  id={`verifier-${index}`}
-                  aria-label={`Verifier ${index + 1}`}
-                  className="wizard-input"
-                  value={verifier}
-                  onChange={(e) => handleVerifierChange(index, e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="wizard-icon-button danger"
-                  aria-label={`Remove verifier ${index + 1}`}
-                  onClick={() => handleRemoveVerifier(index)}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button type="button" className="wizard-button" onClick={handleAddVerifier}>
-              Add Verifier
-            </button>
-            {fieldErrors.verifiers && (
-              <span className="wizard-field-error" role="alert">
-                {fieldErrors.verifiers}
-              </span>
-            )}
-          </div>
-
-          <div className="wizard-field-group">
-            <label htmlFor="threshold">Approval Threshold</label>
-            <input
-              id="threshold"
-              aria-label="Approval Threshold"
-              className="wizard-input"
-              type="number"
-              min={1}
-              value={formData.threshold}
-              onChange={(e) => {
-                const value = parseInt(e.target.value, 10);
-                setFormData((prev) => ({
-                  ...prev,
-                  threshold: Number.isFinite(value) ? value : 1,
-                }));
-                if (fieldErrors.threshold) {
-                  setFieldErrors((prev) => ({ ...prev, threshold: "" }));
-                }
-              }}
-            />
-            {fieldErrors.threshold && (
-              <span className="wizard-field-error" role="alert">
-                {fieldErrors.threshold}
-              </span>
-            )}
-          </div>
+          <VerifiersStep
+            verifiers={formData.verifiers}
+            threshold={formData.threshold}
+            errors={fieldErrors as VerifiersStepErrors}
+            onAddVerifier={handleAddVerifier}
+            onRemoveVerifier={handleRemoveVerifier}
+            onVerifierChange={handleVerifierChange}
+            onThresholdChange={(value) => {
+              setFormData((prev) => ({ ...prev, threshold: value }));
+              if (fieldErrors.threshold) {
+                setFieldErrors((prev) => ({ ...prev, threshold: "" }));
+              }
+            }}
+          />
 
           <div className="wizard-actions">
             <button type="button" className="wizard-button" onClick={handleBack}>
