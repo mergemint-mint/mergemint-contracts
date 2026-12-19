@@ -1,38 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBountyStream } from '../hooks/useBountyStream';
-import { useWallet } from '../hooks/useWallet';
+import { BountyStreamEvent, useBountyStream } from '../hooks/useBountyStream';
+import { useWallet } from '../lib/WalletContext';
+import { BountyStatus } from '../types';
 
 const STORAGE_KEY = 'bounty-notifications-read';
+const MAX_STORED_READ_IDS = 200;
 
-type NotificationKind = 'claim' | 'approval' | 'payout';
-
-interface BountyEvent {
-  type?: string;
-  event?: string;
-  bountyId?: string | number;
-  id?: string | number;
-  owner?: string;
-  creator?: string;
-  hunter?: string;
-  contributor?: string;
-  recipient?: string;
-  address?: string;
-  amount?: string | number;
-  title?: string;
-  message?: string;
-  timestamp?: string | number;
-  [key: string]: unknown;
-}
+type NotificationKind = 'claimed' | 'submitted' | 'completed' | 'disputed';
 
 interface NotificationItem {
   id: string;
   kind: NotificationKind;
-  title: string;
   message: string;
   timestamp: number;
 }
 
-const normalize = (value?: string | null) => (value ? value.toLowerCase() : '');
+/** Only these bounty status changes produce a notification. */
+const KIND_BY_STATUS: Partial<Record<BountyStatus, NotificationKind>> = {
+  claimed: 'claimed',
+  submitted: 'submitted',
+  completed: 'completed',
+  disputed: 'disputed',
+};
+
+const TITLES: Record<NotificationKind, string> = {
+  claimed: 'Bounty claimed',
+  submitted: 'Work submitted',
+  completed: 'Bounty completed',
+  disputed: 'Bounty disputed',
+};
 
 const readStoredIds = (): string[] => {
   if (typeof window === 'undefined') return [];
@@ -49,28 +45,10 @@ const readStoredIds = (): string[] => {
 const writeStoredIds = (ids: string[]) => {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.slice(-MAX_STORED_READ_IDS)));
   } catch {
     // ignore storage failures (private mode, quota, etc.)
   }
-};
-
-const resolveKind = (event: BountyEvent): NotificationKind | null => {
-  const raw = normalize((event.type ?? event.event ?? '') as string);
-  if (raw.includes('claim')) return 'claim';
-  if (raw.includes('approv')) return 'approval';
-  if (raw.includes('payout') || raw.includes('paid') || raw.includes('payment')) return 'payout';
-  return null;
-};
-
-const resolveTimestamp = (event: BountyEvent): number => {
-  const value = event.timestamp;
-  if (typeof value === 'number') return value;
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value);
-    if (!Number.isNaN(parsed)) return parsed;
-  }
-  return Date.now();
 };
 
 const formatRelative = (timestamp: number): string => {
@@ -84,89 +62,47 @@ const formatRelative = (timestamp: number): string => {
   return `${days}d ago`;
 };
 
-const buildNotification = (event: BountyEvent, kind: NotificationKind, index: number): NotificationItem => {
-  const bountyId = event.bountyId ?? event.id ?? 'unknown';
-  const timestamp = resolveTimestamp(event);
-  const id = `${kind}-${bountyId}-${timestamp}-${index}`;
-  const amount = event.amount != null ? ` (${event.amount})` : '';
-
-  const titles: Record<NotificationKind, string> = {
-    claim: 'New claim on your bounty',
-    approval: 'Bounty approval',
-    payout: 'Payout received',
-  };
-
-  const messages: Record<NotificationKind, string> = {
-    claim: `Bounty #${bountyId} received a new claim.`,
-    approval: `Bounty #${bountyId} was approved.`,
-    payout: `You received a payout for bounty #${bountyId}${amount}.`,
-  };
-
+const toNotification = (event: BountyStreamEvent): NotificationItem | null => {
+  const kind = KIND_BY_STATUS[event.status];
+  if (!kind) return null;
   return {
-    id,
+    id: event.id,
     kind,
-    title: event.title ?? titles[kind],
-    message: event.message ?? messages[kind],
-    timestamp,
+    message: `#${event.bountyId}: ${event.bounty.title}`,
+    timestamp: event.receivedAt,
   };
 };
 
 export default function NotificationBell() {
   const { address } = useWallet();
-  const { events } = useBountyStream();
+  const { events } = useBountyStream({ walletAddress: address, enabled: Boolean(address) });
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<string[]>(() => readStoredIds());
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const connected = normalize(address);
-
-  const notifications = useMemo<NotificationItem[]>(() => {
-    if (!connected || !Array.isArray(events)) return [];
-
-    const result: NotificationItem[] = [];
-    (events as BountyEvent[]).forEach((event, index) => {
-      if (!event || typeof event !== 'object') return;
-      const kind = resolveKind(event);
-      if (!kind) return;
-
-      const owner = normalize((event.owner ?? event.creator) as string);
-      const hunter = normalize((event.hunter ?? event.contributor) as string);
-      const recipient = normalize((event.recipient ?? event.address) as string);
-
-      const relevant =
-        (kind === 'claim' && owner === connected) ||
-        (kind === 'approval' && (owner === connected || hunter === connected)) ||
-        (kind === 'payout' && (recipient === connected || hunter === connected));
-
-      if (!relevant) return;
-      result.push(buildNotification(event, kind, index));
-    });
-
-    return result.sort((a, b) => b.timestamp - a.timestamp);
-  }, [events, connected]);
+  const notifications = useMemo<NotificationItem[]>(
+    () =>
+      events
+        .map(toNotification)
+        .filter((item): item is NotificationItem => item !== null),
+    [events],
+  );
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => !readIds.includes(item.id)).length,
     [notifications, readIds],
   );
 
-  const persistRead = useCallback((ids: string[]) => {
-    setReadIds(ids);
-    writeStoredIds(ids);
-  }, []);
-
   const markAllRead = useCallback(() => {
     const merged = Array.from(new Set([...readIds, ...notifications.map((item) => item.id)]));
-    persistRead(merged);
-  }, [notifications, persistRead, readIds]);
+    setReadIds(merged);
+    writeStoredIds(merged);
+  }, [notifications, readIds]);
 
-  const markRead = useCallback(
-    (id: string) => {
-      if (readIds.includes(id)) return;
-      persistRead([...readIds, id]);
-    },
-    [persistRead, readIds],
-  );
+  const handleTriggerClick = useCallback(() => {
+    if (!open) markAllRead();
+    setOpen((prev) => !prev);
+  }, [markAllRead, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -179,7 +115,7 @@ export default function NotificationBell() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, [open]);
 
-  if (!connected) return null;
+  if (!address) return null;
 
   return (
     <div className="notification-bell" ref={containerRef}>
@@ -189,7 +125,7 @@ export default function NotificationBell() {
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
         aria-haspopup="true"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleTriggerClick}
       >
         <span aria-hidden="true">🔔</span>
         {unreadCount > 0 && (
@@ -201,11 +137,6 @@ export default function NotificationBell() {
         <div className="notification-bell__panel" role="menu">
           <div className="notification-bell__header">
             <span>Notifications</span>
-            {notifications.length > 0 && (
-              <button type="button" className="notification-bell__mark-all" onClick={markAllRead}>
-                Mark all read
-              </button>
-            )}
           </div>
 
           {notifications.length === 0 ? (
@@ -219,11 +150,11 @@ export default function NotificationBell() {
                     key={item.id}
                     className={`notification-bell__item${isUnread ? ' notification-bell__item--unread' : ''}`}
                   >
-                    <button type="button" className="notification-bell__item-button" onClick={() => markRead(item.id)}>
-                      <span className="notification-bell__item-title">{item.title}</span>
+                    <div className="notification-bell__item-content">
+                      <span className="notification-bell__item-title">{TITLES[item.kind]}</span>
                       <span className="notification-bell__item-message">{item.message}</span>
                       <span className="notification-bell__item-time">{formatRelative(item.timestamp)}</span>
-                    </button>
+                    </div>
                   </li>
                 );
               })}
