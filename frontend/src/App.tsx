@@ -1,5 +1,5 @@
-import React, { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { WalletProvider, useWallet } from './lib/WalletContext';
 import { WalletConnectButton } from './components/WalletConnectButton';
 import { NetworkMismatchBanner } from './components/NetworkMismatchBanner';
@@ -13,7 +13,22 @@ const Admin = lazy(() => import('./pages/Admin').then((module) => ({ default: mo
 import { NotFound } from './pages/NotFound';
 import MyBounties from './pages/MyBounties';
 import { BountyErrorBoundary } from './components/BountyErrorBoundary';
+import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useTranslation } from './i18n';
+
+function GlobalKeyboardShortcuts() {
+  const navigate = useNavigate();
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+
+  useKeyboardShortcuts({
+    onSearchFocus: () => document.getElementById('bounty-search-input')?.focus(),
+    onCreateBounty: () => navigate('/create'),
+    onShowHelp: () => setIsHelpOpen(true),
+  });
+
+  return <KeyboardShortcutsDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />;
+}
 
 function Nav() {
   const location = useLocation();
@@ -51,6 +66,7 @@ export default function App() {
       <BrowserRouter>
         <Nav />
         <NetworkMismatchBanner />
+        <GlobalKeyboardShortcuts />
         <Routes>
           <Route path="/" element={<BountyList />} />
           <Route path="/bounties/:id" element={<BountyDetail />} />
