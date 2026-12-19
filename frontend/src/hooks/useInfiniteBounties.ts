@@ -2,8 +2,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ListBountiesParams } from "../lib/api";
 import { Bounty, BountyPage, BountyStatus } from "../types";
 import { mapErrorMessage } from "../utils/format";
+import { useIntersectionObserver } from "./useIntersectionObserver";
 
 export type OwnershipFilter = "all" | "created" | "assigned";
+
+/** Appends bounties not already present (by `id`), preserving order. */
+export function mergeBountiesById(prev: Bounty[], next: Bounty[]): Bounty[] {
+  const seen = new Set(prev.map((bounty) => bounty.id));
+  const merged = [...prev];
+  for (const bounty of next) {
+    if (!seen.has(bounty.id)) {
+      seen.add(bounty.id);
+      merged.push(bounty);
+    }
+  }
+  return merged;
+}
 
 export interface UseInfiniteBountiesOptions {
   status?: BountyStatus | "all";
@@ -19,6 +33,7 @@ export interface UseInfiniteBountiesOptions {
 export interface UseInfiniteBountiesResult {
   bounties: Bounty[];
   loading: boolean;
+  isFetchingNextPage: boolean;
   error: string | null;
   hasMore: boolean;
   nextCursor: string | null;
@@ -47,9 +62,9 @@ export function useInfiniteBounties({
   const [bounties, setBounties] = useState<Bounty[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isFetchingNextPage, setIsFetchingNextPage] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const observerRef = useRef<IntersectionObserver | null>(null);
   const loadingRef = useRef(loading);
   loadingRef.current = loading;
 
@@ -57,7 +72,6 @@ export function useInfiniteBounties({
   nextCursorRef.current = nextCursor;
 
   const requestIdRef = useRef(0);
-  const loadMoreRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   const normalizedQuery = query?.trim() ? query.trim() : undefined;
 
@@ -65,6 +79,9 @@ export function useInfiniteBounties({
     async (cursor?: string, isInitial = false) => {
       const currentRequestId = ++requestIdRef.current;
       setLoading(true);
+      if (cursor) {
+        setIsFetchingNextPage(true);
+      }
       if (isInitial) {
         setError(null);
       }
@@ -92,7 +109,7 @@ export function useInfiniteBounties({
           return;
         }
 
-        setBounties((prev) => (cursor ? [...prev, ...page.bounties] : page.bounties));
+        setBounties((prev) => mergeBountiesById(cursor ? prev : [], page.bounties));
         setNextCursor(page.nextCursor);
       } catch (err) {
         if (requestIdRef.current !== currentRequestId) {
@@ -102,6 +119,7 @@ export function useInfiniteBounties({
       } finally {
         if (requestIdRef.current === currentRequestId) {
           setLoading(false);
+          setIsFetchingNextPage(false);
         }
       }
     },
@@ -115,8 +133,6 @@ export function useInfiniteBounties({
     await fetchPage(nextCursorRef.current, false);
   }, [fetchPage]);
 
-  loadMoreRef.current = loadMore;
-
   const refetch = useCallback(async () => {
     await fetchPage(undefined, true);
   }, [fetchPage]);
@@ -128,46 +144,17 @@ export function useInfiniteBounties({
     fetchPage(undefined, true);
   }, [fetchPage]);
 
-  const sentinelRef = useCallback(
-    (node: HTMLElement | null) => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-        observerRef.current = null;
-      }
-
-      if (!node || typeof IntersectionObserver === "undefined") {
-        return;
-      }
-
-      observerRef.current = new IntersectionObserver(
-        (entries) => {
-          const firstEntry = entries[0];
-          if (firstEntry && firstEntry.isIntersecting) {
-            if (!loadingRef.current && nextCursorRef.current) {
-              loadMoreRef.current();
-            }
-          }
-        },
-        { rootMargin, threshold },
-      );
-
-      observerRef.current.observe(node);
+  const sentinelRef = useIntersectionObserver(
+    () => {
+      void loadMore();
     },
-    [rootMargin, threshold],
+    { rootMargin, threshold },
   );
-
-  useEffect(() => {
-    return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-        observerRef.current = null;
-      }
-    };
-  }, []);
 
   return {
     bounties,
     loading,
+    isFetchingNextPage,
     error,
     hasMore: Boolean(nextCursor),
     nextCursor,
