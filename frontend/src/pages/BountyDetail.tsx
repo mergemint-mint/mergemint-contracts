@@ -171,6 +171,7 @@ function BountyDetailInner() {
           bountyId={bounty.id}
           verifiers={verifiers}
           threshold={approvalThreshold}
+          connectedAddress={address}
           onApproved={fetchBounty}
         />
       )}
