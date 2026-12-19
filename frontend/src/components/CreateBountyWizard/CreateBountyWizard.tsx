@@ -5,7 +5,6 @@ import { mapErrorMessage } from "../../utils/format";
 import {
   SYMBOL_MAX_LENGTH,
   validateDetailsStep,
-  validateMilestonesStep,
   validateRewardStep,
   validateVerifiersStep,
 } from "../../lib/validation";
@@ -13,6 +12,12 @@ import type { RewardToken } from "../../types";
 import type { VerifiersStepErrors } from "../../lib/validation";
 import type { BountyDraftData, CreateBountyWizardProps, WizardStep } from "./types";
 import { RewardStep, validateRewardAmountForToken, type RewardStepValues } from "./RewardStep";
+import {
+  MILESTONE_BP_TOTAL,
+  MilestonesStep,
+  validateMilestoneSplit,
+  type MilestoneDraft,
+} from "./MilestonesStep";
 import { VerifiersStep } from "./VerifiersStep";
 import "./CreateBountyWizard.css";
 
@@ -143,19 +148,14 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
   }, [formData.reward, formData.maxAssignees, formData.rewardToken, rewardTokens]);
 
   const handleMilestonesNext = useCallback(() => {
-    const validation = validateMilestonesStep({
-      milestones: formData.milestones,
-      totalReward: formData.reward,
-      verifiers: formData.verifiers,
-      threshold: formData.threshold,
-    });
+    const validation = validateMilestoneSplit(formData.milestones);
     if (!validation.valid) {
-      setFieldErrors(validation.errors as Record<string, string>);
+      setFieldErrors({ milestones: validation.message ?? "Fix the highlighted milestones." });
       return;
     }
     setFieldErrors({});
     setStep(4);
-  }, [formData.milestones, formData.reward, formData.verifiers, formData.threshold]);
+  }, [formData.milestones]);
 
   const handleBack = useCallback(() => {
     setFieldErrors({});
@@ -163,43 +163,10 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
     setStep((prev) => (Math.max(1, prev - 1) as WizardStep));
   }, []);
 
-  const handleAddMilestone = useCallback(() => {
-    setFormData((prev) => ({
-      ...prev,
-      milestones: [...prev.milestones, { description: "", reward: "" }],
-    }));
+  const handleMilestonesChange = useCallback((milestones: MilestoneDraft[]) => {
+    setFormData((prev) => ({ ...prev, milestones }));
+    setFieldErrors((prev) => (prev.milestones ? {} : prev));
   }, []);
-
-  const handleRemoveMilestone = useCallback((index: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      milestones: prev.milestones.filter((_, i) => i !== index),
-    }));
-  }, []);
-
-  const handleMoveMilestone = useCallback((index: number, direction: -1 | 1) => {
-    setFormData((prev) => {
-      const target = index + direction;
-      if (target < 0 || target >= prev.milestones.length) {
-        return prev;
-      }
-      const nextMilestones = [...prev.milestones];
-      const [moved] = nextMilestones.splice(index, 1);
-      nextMilestones.splice(target, 0, moved);
-      return { ...prev, milestones: nextMilestones };
-    });
-  }, []);
-
-  const handleMilestoneChange = useCallback(
-    (index: number, field: "description" | "reward", value: string) => {
-      setFormData((prev) => {
-        const nextMilestones = [...prev.milestones];
-        nextMilestones[index] = { ...nextMilestones[index], [field]: value };
-        return { ...prev, milestones: nextMilestones };
-      });
-    },
-    []
-  );
 
   const handleAddVerifier = useCallback(() => {
     setFormData((prev) => ({
@@ -249,7 +216,10 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
             maxAssignees: formData.maxAssignees,
             milestones: formData.milestones.map((m) => ({
               description: m.description,
-              reward: m.reward,
+              reward: (
+                (parseFloat(formData.reward) * (parseInt(m.shareBp, 10) || 0)) /
+                MILESTONE_BP_TOTAL
+              ).toFixed(7),
               completed: false,
             })),
           };
@@ -283,16 +253,6 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
     { id: 3, label: "Milestones" },
     { id: 4, label: "Review" },
   ];
-
-  const milestoneTotal = formData.milestones.reduce((sum, m) => {
-    const value = parseFloat(m.reward);
-    return sum + (Number.isFinite(value) ? value : 0);
-  }, 0);
-  const rewardTotal = parseFloat(formData.reward);
-  const milestoneSumMatches =
-    formData.milestones.length > 0 &&
-    Number.isFinite(rewardTotal) &&
-    Math.abs(milestoneTotal - rewardTotal) < 1e-9;
 
   return (
     <div className="create-bounty-wizard" data-testid="create-bounty-wizard">
@@ -394,99 +354,13 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
 
       {step === 3 && (
         <div className="wizard-step-body" data-testid="step-milestones">
-          <div className="wizard-milestones-header">
-            <h3>Milestones</h3>
-            <p className="wizard-milestones-hint">
-              Add milestones whose amounts sum to the total reward of {formData.reward || "0"}.
-            </p>
-          </div>
-
-          {formData.milestones.length === 0 && (
-            <p className="wizard-milestones-empty">No milestones yet. Add one to split the reward.</p>
-          )}
-
-          <ul className="wizard-milestones-list">
-            {formData.milestones.map((milestone, index) => (
-              <li key={index} className="wizard-milestone-item" data-testid={`milestone-${index}`}>
-                <div className="wizard-milestone-order">{index + 1}</div>
-                <div className="wizard-milestone-fields">
-                  <div className="wizard-field-group">
-                    <label htmlFor={`milestone-description-${index}`}>Description</label>
-                    <input
-                      id={`milestone-description-${index}`}
-                      aria-label={`Milestone ${index + 1} description`}
-                      className="wizard-input"
-                      value={milestone.description}
-                      onChange={(e) =>
-                        handleMilestoneChange(index, "description", e.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="wizard-field-group">
-                    <label htmlFor={`milestone-reward-${index}`}>Amount</label>
-                    <input
-                      id={`milestone-reward-${index}`}
-                      aria-label={`Milestone ${index + 1} amount`}
-                      className="wizard-input"
-                      inputMode="decimal"
-                      value={milestone.reward}
-                      onChange={(e) => handleMilestoneChange(index, "reward", e.target.value)}
-                    />
-                  </div>
-                </div>
-                <div className="wizard-milestone-controls">
-                  <button
-                    type="button"
-                    className="wizard-icon-button"
-                    aria-label={`Move milestone ${index + 1} up`}
-                    disabled={index === 0}
-                    onClick={() => handleMoveMilestone(index, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="wizard-icon-button"
-                    aria-label={`Move milestone ${index + 1} down`}
-                    disabled={index === formData.milestones.length - 1}
-                    onClick={() => handleMoveMilestone(index, 1)}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="wizard-icon-button danger"
-                    aria-label={`Remove milestone ${index + 1}`}
-                    onClick={() => handleRemoveMilestone(index)}
-                  >
-                    ✕
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="wizard-milestones-summary">
-            <span>
-              Sum: {milestoneTotal} / {formData.reward || "0"}
-            </span>
-            {formData.milestones.length > 0 && !milestoneSumMatches && (
-              <span className="wizard-field-error" role="alert">
-                Milestone amounts must sum to the total reward.
-              </span>
-            )}
-          </div>
-
-          {fieldErrors.milestones && (
-            <span className="wizard-field-error" role="alert">
-              {fieldErrors.milestones}
-            </span>
-          )}
+          <MilestonesStep
+            milestones={formData.milestones}
+            onChange={handleMilestonesChange}
+            error={fieldErrors.milestones}
+          />
 
           <div className="wizard-actions">
-            <button type="button" className="wizard-button" onClick={handleAddMilestone}>
-              Add Milestone
-            </button>
             <button type="button" className="wizard-button" onClick={handleBack}>
               Back
             </button>

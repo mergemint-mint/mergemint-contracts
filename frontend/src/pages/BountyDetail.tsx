@@ -154,7 +154,7 @@ function BountyDetailInner() {
       </div>
       {error && <p role="alert">{error}</p>}
       <MilestoneTracker milestones={bounty.milestones} totalReward={bounty.reward} />
-      <button onClick={handleClaim} disabled={claiming || !isOpen}>
+      <button onClick={handleClaim} disabled={claiming || !isOpen} data-tour="claim-bounty">
         {claiming ? t('claiming') : t('claim_bounty')}
       </button>
       {isAssignee && (
@@ -162,6 +162,7 @@ function BountyDetailInner() {
           type="button"
           onClick={() => setShowSubmitWork(true)}
           className="submit-work-open-button"
+          data-tour="submit-work"
         >
           Submit Work
         </button>
