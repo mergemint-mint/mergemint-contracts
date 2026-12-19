@@ -42,8 +42,13 @@
   --mm-paused-fg: #7a4d00;
 }
 
+/*
+ * Dark palette. Applied when the OS prefers dark and no explicit theme has
+ * been set on <html> yet (before useTheme runs), or when data-theme="dark"
+ * is set by useTheme (user override or OS preference).
+ */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --mm-bg: #17191c;
     --mm-bg-subtle: #212428;
     --mm-fg: #e7e9ec;
@@ -68,6 +73,32 @@
     --mm-paused-bg: #3a2b0f;
     --mm-paused-fg: #f5cc7a;
   }
+}
+
+:root[data-theme="dark"] {
+  --mm-bg: #17191c;
+  --mm-bg-subtle: #212428;
+  --mm-fg: #e7e9ec;
+  --mm-fg-muted: #9aa2ad;
+  --mm-border: #3a3f46;
+  --mm-accent: #7fa4f5;
+  --mm-on-accent: #0f1624;
+  --mm-error-bg: #3a1f1f;
+  --mm-error-fg: #f2a6a6;
+  --mm-success-bg: #1d3324;
+  --mm-success-fg: #8fd6a6;
+  --mm-warning-bg: #3a2e10;
+  --mm-warning-fg: #f0c673;
+  --mm-disputed-bg: #3a1f1f;
+  --mm-disputed-fg: #f2a6a6;
+  --mm-cancelled-bg: #2a2d31;
+  --mm-cancelled-fg: #9aa2ad;
+  --mm-submitted-bg: #1c2c4c;
+  --mm-submitted-fg: #a8c7fa;
+  --mm-archived-bg: #25282c;
+  --mm-archived-fg: #b6bec9;
+  --mm-paused-bg: #3a2b0f;
+  --mm-paused-fg: #f5cc7a;
 }
 
 /* BountyCard.tsx & BountyCardSkeleton.tsx */
