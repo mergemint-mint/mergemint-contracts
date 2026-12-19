@@ -189,3 +189,15 @@
   max-width: 60%;
   word-break: break-word;
 }
+
+.wizard-field-hint {
+  display: block;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.wizard-field-warning {
+  display: block;
+  color: #b45309;
+  font-size: 0.875rem;
+}

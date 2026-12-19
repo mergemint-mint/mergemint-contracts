@@ -8,8 +8,10 @@ import {
   validateRewardStep,
   validateVerifiersStep,
 } from "../../lib/validation";
+import type { RewardToken } from "../../types";
 import type { VerifiersStepErrors } from "../../lib/validation";
 import type { BountyDraftData, CreateBountyWizardProps, WizardStep } from "./types";
+import { RewardStep, validateRewardAmountForToken, type RewardStepValues } from "./RewardStep";
 import {
   MILESTONE_BP_TOTAL,
   MilestonesStep,
@@ -25,6 +27,7 @@ const defaultDraft: BountyDraftData = {
   title: "",
   description: "",
   reward: "",
+  rewardToken: "",
   maxAssignees: 1,
   milestones: [],
   verifiers: [],
@@ -84,6 +87,7 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [rewardTokens, setRewardTokens] = useState<RewardToken[]>([]);
 
   useEffect(() => {
     try {
@@ -107,18 +111,41 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
     setStep(2);
   }, [formData.title, formData.description]);
 
+  const handleRewardChange = useCallback((patch: Partial<RewardStepValues>) => {
+    setFormData((prev) => ({ ...prev, ...patch }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      (Object.keys(patch) as Array<keyof typeof patch>).forEach((key) => delete next[key]);
+      return next;
+    });
+  }, []);
+
   const handleRewardNext = useCallback(() => {
     const validation = validateRewardStep({
       reward: formData.reward,
       maxAssignees: formData.maxAssignees,
     });
-    if (!validation.valid) {
-      setFieldErrors(validation.errors as Record<string, string>);
+    const errors: Record<string, string> = { ...(validation.errors as Record<string, string>) };
+    if (!formData.rewardToken) {
+      errors.rewardToken = "Select a reward token.";
+    } else if (rewardTokens.length > 0) {
+      const token = rewardTokens.find((t) => t.address === formData.rewardToken);
+      if (!token) {
+        errors.rewardToken = "Selected token is not on the allowlist.";
+      } else if (!errors.reward) {
+        const amountError = validateRewardAmountForToken(formData.reward, token);
+        if (amountError) {
+          errors.reward = amountError;
+        }
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
     setFieldErrors({});
     setStep(3);
-  }, [formData.reward, formData.maxAssignees]);
+  }, [formData.reward, formData.maxAssignees, formData.rewardToken, rewardTokens]);
 
   const handleMilestonesNext = useCallback(() => {
     const validation = validateMilestoneSplit(formData.milestones);
@@ -304,54 +331,15 @@ export function CreateBountyWizard({ onSubmit, initialData }: CreateBountyWizard
 
       {step === 2 && (
         <div className="wizard-step-body" data-testid="step-reward">
-          <div className="wizard-field-group">
-            <label htmlFor="reward">Total Reward</label>
-            <input
-              id="reward"
-              aria-label="Total Reward"
-              className="wizard-input"
-              inputMode="decimal"
-              value={formData.reward}
-              onChange={(e) => {
-                setFormData((prev) => ({ ...prev, reward: e.target.value }));
-                if (fieldErrors.reward) {
-                  setFieldErrors((prev) => ({ ...prev, reward: "" }));
-                }
-              }}
-            />
-            {fieldErrors.reward && (
-              <span className="wizard-field-error" role="alert">
-                {fieldErrors.reward}
-              </span>
-            )}
-          </div>
-
-          <div className="wizard-field-group">
-            <label htmlFor="maxAssignees">Max Assignees</label>
-            <input
-              id="maxAssignees"
-              aria-label="Max Assignees"
-              className="wizard-input"
-              type="number"
-              min={1}
-              value={formData.maxAssignees}
-              onChange={(e) => {
-                const value = parseInt(e.target.value, 10);
-                setFormData((prev) => ({
-                  ...prev,
-                  maxAssignees: Number.isFinite(value) ? value : 1,
-                }));
-                if (fieldErrors.maxAssignees) {
-                  setFieldErrors((prev) => ({ ...prev, maxAssignees: "" }));
-                }
-              }}
-            />
-            {fieldErrors.maxAssignees && (
-              <span className="wizard-field-error" role="alert">
-                {fieldErrors.maxAssignees}
-              </span>
-            )}
-          </div>
+          <RewardStep
+            reward={formData.reward}
+            rewardToken={formData.rewardToken}
+            maxAssignees={formData.maxAssignees}
+            tokens={rewardTokens}
+            errors={fieldErrors}
+            onChange={handleRewardChange}
+            onTokensLoaded={setRewardTokens}
+          />
 
           <div className="wizard-actions">
             <button type="button" className="wizard-button" onClick={handleBack}>
