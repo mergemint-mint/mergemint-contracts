@@ -205,7 +205,11 @@ function BountyDetailInner() {
       <BountyTimeline bountyId={bounty.id} />
       <div className="bounty-actions">
         {canClaim && (
-          <button onClick={handleClaim} disabled={claiming || !address}>
+          <button
+            onClick={handleClaim}
+            disabled={claiming || !address}
+            data-tour="claim-bounty"
+          >
             {claiming ? t('claiming') : t('claim_bounty')}
           </button>
         )}
@@ -219,6 +223,7 @@ function BountyDetailInner() {
             type="button"
             onClick={() => setShowSubmitWork(true)}
             className="submit-work-open-button"
+            data-tour="submit-work"
           >
             Submit Work
           </button>
