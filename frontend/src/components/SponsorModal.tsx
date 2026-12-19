@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { X, Wallet, Loader2 } from "lucide-react";
+import { api } from "../lib/api";
+import { useWallet } from "../lib/WalletContext";
+import { RewardToken } from "../types";
+import { mapErrorMessage } from "../utils/format";
+import { TokenSelector } from "./TokenSelector";
+import { useWalletBalance } from "../../hooks/useWalletBalance";
 
 export interface Sponsor {
   address: string;
@@ -10,10 +16,10 @@ export interface SponsorModalProps {
   isOpen: boolean;
   onClose: () => void;
   bountyId: string;
-  walletAddress?: string | null;
-  walletBalance?: number | null;
+  /** Reward token the bounty is denominated in; sponsorships must use it. */
+  rewardToken?: string;
   sponsors?: Sponsor[];
-  onSponsor?: (amount: number) => Promise<void> | void;
+  onSponsored?: () => void;
 }
 
 const shortenAddress = (address: string) =>
@@ -25,22 +31,42 @@ export function SponsorModal({
   isOpen,
   onClose,
   bountyId,
-  walletAddress,
-  walletBalance,
-  sponsors = [],
-  onSponsor,
+  rewardToken,
+  onSponsored,
 }: SponsorModalProps) {
+  const { address } = useWallet();
   const [amount, setAmount] = useState("");
+  const [tokenAddress, setTokenAddress] = useState("");
+  const [allowlist, setAllowlist] = useState<RewardToken[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const walletAddress = address ?? null;
   const isWalletConnected = Boolean(walletAddress);
-  const hasBalance = typeof walletBalance === "number";
 
   const parsedAmount = useMemo(() => {
     const value = Number(amount);
     return Number.isFinite(value) ? value : NaN;
   }, [amount]);
+
+  const selectedToken = allowlist.find((t) => t.address === tokenAddress);
+  const tokenMatchesReward =
+    !rewardToken ||
+    selectedToken?.symbol.toUpperCase() === rewardToken.toUpperCase();
+
+  // useWalletBalance reads classic Horizon balances, so it is only accurate
+  // for native XLM. Non-native reward tokens are enforced on-chain instead.
+  const balanceSupported = !rewardToken || rewardToken.toUpperCase() === "XLM";
+  const {
+    balance,
+    loading: balanceLoading,
+    error: balanceError,
+    insufficient,
+  } = useWalletBalance({
+    publicKey: walletAddress,
+    tokenCode: rewardToken ?? null,
+    rewardAmount: Number.isFinite(parsedAmount) ? parsedAmount : 0,
+  });
 
   useEffect(() => {
     if (!isOpen) {
@@ -52,6 +78,28 @@ export function SponsorModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
+    api
+      .getTokenAllowlist()
+      .then((list) => {
+        if (cancelled) return;
+        setAllowlist(list);
+        // Preselect the token the bounty is denominated in.
+        const match = list.find(
+          (t) => !rewardToken || t.symbol.toUpperCase() === rewardToken.toUpperCase()
+        );
+        setTokenAddress((prev) => prev || match?.address || "");
+      })
+      .catch(() => {
+        // TokenSelector surfaces the load error; submit stays blocked until a token is chosen.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, rewardToken]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -59,13 +107,29 @@ export function SponsorModal({
     return () => window.removeEventListener("keydown", handleKey);
   }, [isOpen, onClose]);
 
+  const balanceBlocked =
+    balanceSupported && (balanceLoading || Boolean(balanceError) || insufficient);
+
+  const submitBlocked =
+    !isWalletConnected ||
+    isSubmitting ||
+    !tokenAddress ||
+    !tokenMatchesReward ||
+    balanceBlocked;
+
   const validate = (): string | null => {
     if (!isWalletConnected) return "Connect your wallet to sponsor this bounty.";
+    if (!tokenAddress) return "Select a token to sponsor with.";
+    if (!tokenMatchesReward)
+      return `Sponsorship must use the bounty's reward token (${rewardToken}).`;
     if (!amount.trim()) return "Enter an amount to sponsor.";
     if (Number.isNaN(parsedAmount) || parsedAmount <= 0)
       return "Amount must be greater than zero.";
-    if (hasBalance && parsedAmount > (walletBalance as number))
-      return "Amount exceeds your wallet balance.";
+    if (balanceSupported) {
+      if (balanceLoading) return "Checking your wallet balance...";
+      if (balanceError) return `Could not load wallet balance: ${balanceError}`;
+      if (insufficient) return "Amount exceeds your wallet balance.";
+    }
     return null;
   };
 
@@ -78,13 +142,12 @@ export function SponsorModal({
     setError(null);
     setIsSubmitting(true);
     try {
-      await onSponsor?.(parsedAmount);
+      await api.topUpBounty(bountyId, amount.trim(), walletAddress as string);
       setAmount("");
+      onSponsored?.();
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to sponsor bounty."
-      );
+      setError(mapErrorMessage(err instanceof Error ? err.message : String(err)));
     } finally {
       setIsSubmitting(false);
     }
@@ -130,9 +193,9 @@ export function SponsorModal({
           {isWalletConnected ? (
             <span className="text-gray-700 dark:text-gray-300">
               {shortenAddress(walletAddress as string)}
-              {hasBalance && (
+              {balanceSupported && !balanceLoading && !balanceError && (
                 <span className="ml-2 text-gray-500">
-                  Balance: {walletBalance} XLM
+                  Balance: {balance} {rewardToken ?? "XLM"}
                 </span>
               )}
             </span>
@@ -140,6 +203,20 @@ export function SponsorModal({
             <span className="text-gray-500">Wallet not connected</span>
           )}
         </div>
+
+        <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+          Token
+        </span>
+        <TokenSelector
+          className="mb-4 w-full"
+          value={tokenAddress}
+          walletAddress={walletAddress}
+          onChange={(value) => {
+            setTokenAddress(value);
+            if (error) setError(null);
+          }}
+          disabled={!isWalletConnected || isSubmitting}
+        />
 
         <label
           htmlFor="sponsor-amount"
@@ -180,7 +257,7 @@ export function SponsorModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!isWalletConnected || isSubmitting}
+            disabled={submitBlocked}
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
