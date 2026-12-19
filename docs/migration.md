@@ -610,3 +610,29 @@ A unit test (`migration_version_prefixes_are_unique` in `db.rs`) reads the
 `migrations/` directory at test time and fails if any two `.sql` files share
 the same leading numeric prefix. This prevents future collisions from being
 introduced.
+
+## Part 4 — `BountySummary.reward_token` (#1220)
+
+**Applies to:** contract versions after v0.1.0 (see `CHANGELOG.md`).
+
+Archived summaries previously reported `env.current_contract_address()` as a placeholder
+`reward_token`. They now carry the bounty's real reward token. Off-chain consumers that
+cached summaries with the placeholder must discard and re-fetch them.
+
+### Migration step
+
+1. Treat any cached summary whose `reward_token` equals the MergeMint contract ID as stale.
+2. Drop it and re-fetch via `get_bounty`.
+
+```typescript
+function isStaleSummary(summary: { reward_token: string }, contractId: string): boolean {
+  return summary.reward_token === contractId;
+}
+
+for (const [id, summary] of cache.entries()) {
+  if (isStaleSummary(summary, CONTRACT_ID)) {
+    cache.delete(id);
+    cache.set(id, await sdk.getBounty(id)); // re-fetch with the real reward token
+  }
+}
+```

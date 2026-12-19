@@ -1,5 +1,5 @@
-import React, { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { WalletProvider, useWallet } from './lib/WalletContext';
 import { WalletConnectButton } from './components/WalletConnectButton';
 import { NetworkMismatchBanner } from './components/NetworkMismatchBanner';
@@ -13,11 +13,26 @@ const Admin = lazy(() => import('./pages/Admin').then((module) => ({ default: mo
 import { NotFound } from './pages/NotFound';
 import MyBounties from './pages/MyBounties';
 import { BountyErrorBoundary } from './components/BountyErrorBoundary';
+import { KeyboardShortcutsDialog } from './components/KeyboardShortcutsDialog';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useTranslation } from './i18n';
+
+function GlobalKeyboardShortcuts() {
+  const navigate = useNavigate();
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+
+  useKeyboardShortcuts({
+    onSearchFocus: () => document.getElementById('bounty-search-input')?.focus(),
+    onCreateBounty: () => navigate('/create'),
+    onShowHelp: () => setIsHelpOpen(true),
+  });
+
+  return <KeyboardShortcutsDialog isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />;
+}
 
 function Nav() {
   const location = useLocation();
-  const { address, connect, clearError, error } = useWallet();
+  const { address, connect, connectWith, clearError, error } = useWallet();
   const { t } = useTranslation();
 
   // A prior connect() failure otherwise stays visible until the next
@@ -35,7 +50,11 @@ function Nav() {
       <Link to="/my-bounties">{t('nav_my_bounties')}</Link>
       <Link to="/admin">{t('nav_admin')}</Link>
       <Link to="/create" role="button">{t('nav_create_bounty')}</Link>
-      <WalletConnectButton address={address} onConnect={connect} />
+      <WalletConnectButton
+        address={address}
+        onConnect={connect}
+        onConnectWalletConnect={() => connectWith('walletconnect')}
+      />
       {error && (
         <p role="alert" className="wallet-connect-error">
           {error}
@@ -51,6 +70,7 @@ export default function App() {
       <BrowserRouter>
         <Nav />
         <NetworkMismatchBanner />
+        <GlobalKeyboardShortcuts />
         <Routes>
           <Route path="/" element={<BountyList />} />
           <Route path="/bounties/:id" element={<BountyDetail />} />

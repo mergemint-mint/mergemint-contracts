@@ -42,6 +42,13 @@
   --mm-paused-fg: #7a4d00;
 }
 
+/* Keyboard focus indicator (WCAG 2.4.7). Components needing custom focus
+ * treatment override this with their own :focus-visible rule. */
+:focus-visible {
+  outline: 2px solid var(--mm-accent);
+  outline-offset: 2px;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --mm-bg: #17191c;
@@ -389,6 +396,13 @@
   color: var(--mm-error-fg);
 }
 
+/* DeadlineCountdown.tsx (warning state, < 24h remaining).
+ * Uses the warning text token: #8a5a00 on #ffffff is ~5.9:1 (light),
+ * #f0c673 on #17191c is ~10.9:1 (dark). The former text-amber-600 was ~3.2:1. */
+.deadline-countdown--warning {
+  color: var(--mm-warning-fg);
+}
+
 /* TopUpModal.tsx */
 .topup-modal-overlay {
   position: fixed;
@@ -497,6 +511,11 @@
 .topup-modal__input:focus {
   outline: none;
   border-color: var(--mm-accent);
+}
+
+.topup-modal__input:focus-visible {
+  outline: 2px solid var(--mm-accent);
+  outline-offset: 2px;
 }
 
 .topup-modal__max-button {

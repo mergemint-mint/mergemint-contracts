@@ -5,8 +5,12 @@
  */
 import React, { useEffect, useState } from 'react';
 import { CharCounter } from './CharCounter';
-import { SYMBOL_MAX_LENGTH } from '../lib/validation';
-import { API_BASE } from '../lib/api';
+import { TxButton } from './TxButton';
+import { TxResultBanner } from './TxResultBanner';
+import { useTxFlow } from '../hooks/useTxFlow';
+import { METADATA_URI_MAX_LENGTH, validateMetadataUri } from '../lib/validation';
+import { API_BASE, api } from '../lib/api';
+import { NetworkName } from '../lib/types';
 
 // Minimal Bounty type used for the assignee list display
 interface AssigneeBounty {
@@ -16,28 +20,28 @@ interface AssigneeBounty {
   reward: string;
 }
 
-export interface ContributorProfileFormValues {
-  metadata: string;
-}
-
 interface ContributorProfileFormProps {
   initialMetadata?: string;
-  /** Stellar address of the contributor — used to fetch assigned bounties. */
+  /** Stellar address of the contributor — signs the update and fetches assigned bounties. */
   address?: string;
-  onSave: (values: ContributorProfileFormValues) => void;
+  network: NetworkName;
 }
 
 export function ContributorProfileForm({
   initialMetadata = '',
   address,
-  onSave,
+  network,
 }: ContributorProfileFormProps) {
   const [metadata, setMetadata] = useState(initialMetadata);
   const [assignedBounties, setAssignedBounties] = useState<AssigneeBounty[]>([]);
   const [bountiesLoading, setBountiesLoading] = useState(false);
   const [bountiesError, setBountiesError] = useState<string | null>(null);
+  const { pending, error, result, retry, run } = useTxFlow(network);
 
-  const isOverLimit = metadata.length > SYMBOL_MAX_LENGTH;
+  const uriError = validateMetadataUri(metadata);
+  // Only surface the message once the user has typed something; the empty state is covered by the disabled button.
+  const validationError = metadata.trim() ? uriError : null;
+  const canSubmit = Boolean(address) && uriError === null;
 
   // Fetch bounties assigned to this contributor whenever the address changes.
   // Uses the GET /api/v1/bounties/assignee/{address} endpoint (#481).
@@ -57,37 +61,53 @@ export function ContributorProfileForm({
       .finally(() => setBountiesLoading(false));
   }, [address]);
 
-  function handleSave(event: React.FormEvent) {
+  async function handleSave(event: React.FormEvent) {
     event.preventDefault();
-    if (isOverLimit) return;
-    onSave({ metadata });
+    if (!address || uriError) return;
+    const uri = metadata.trim();
+    try {
+      await run(() => api.updateContributorMetadata(address, uri));
+    } catch {
+      // useTxFlow already stores the failure in `error`, which TxResultBanner shows.
+      return;
+    }
+    setMetadata('');
   }
 
   return (
     <div className="contributor-profile">
       <form onSubmit={handleSave} className="contributor-profile-form">
-        <label htmlFor="contributor-metadata">Metadata</label>
+        <label htmlFor="contributor-metadata">Metadata URI</label>
         <input
           id="contributor-metadata"
-          type="text"
+          type="url"
           value={metadata}
-          maxLength={SYMBOL_MAX_LENGTH}
+          maxLength={METADATA_URI_MAX_LENGTH}
+          disabled={pending}
+          aria-invalid={validationError ? true : undefined}
+          aria-describedby={validationError ? 'contributor-metadata-error' : undefined}
           onChange={(event) => setMetadata(event.target.value)}
         />
         <div className="field-footer">
-          <CharCounter length={metadata.length} max={SYMBOL_MAX_LENGTH} />
+          <CharCounter length={metadata.length} max={METADATA_URI_MAX_LENGTH} />
           <span className="helper-text">
-            Stored on-chain as a Symbol, limited to {SYMBOL_MAX_LENGTH} characters.
+            Must be an http:// or https:// URL, up to {METADATA_URI_MAX_LENGTH} characters.
           </span>
         </div>
-        {isOverLimit && (
-          <span className="field-error">
-            Metadata exceeds the {SYMBOL_MAX_LENGTH}-character on-chain limit.
+        {validationError && (
+          <span id="contributor-metadata-error" className="field-error" role="alert">
+            {validationError}
           </span>
         )}
-        <button type="submit" disabled={isOverLimit}>
+        <TxButton
+          type="submit"
+          pending={pending}
+          pendingLabel="Saving…"
+          disabled={!canSubmit}
+        >
           Save
-        </button>
+        </TxButton>
+        <TxResultBanner result={result} error={error} onRetry={retry} retrying={pending} />
       </form>
 
       {address && (

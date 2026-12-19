@@ -1,5 +1,6 @@
 import React from 'react';
 import { ReputationPoint } from '../types';
+import './ProfileComponents.css';
 
 interface ProfileHistoryProps {
   history: ReputationPoint[];
@@ -35,8 +36,8 @@ export function ProfileHistory({
     );
   }
 
-  // Display newest entries first.
-  const sorted = [...history].reverse();
+  // Display newest entries first. ISO-8601 date strings sort correctly as text.
+  const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date));
 
   const hasMore = Boolean(nextCursor);
   const canLoadMore = hasMore && typeof onLoadMore === 'function';
@@ -55,8 +56,8 @@ export function ProfileHistory({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((point) => (
-            <tr key={point.date} className="profile-history__row">
+          {sorted.map((point, index) => (
+            <tr key={`${point.date}-${index}`} className="profile-history__row">
               <td>{point.date}</td>
               <td className="profile-history__cell--numeric">
                 {point.reputation.toLocaleString()}

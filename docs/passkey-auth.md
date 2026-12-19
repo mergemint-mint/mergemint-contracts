@@ -124,6 +124,73 @@ The `Address` type in Soroban is polymorphic: it represents both G-accounts and 
 
 ---
 
+## Integration Guide: Passkeys as an Alternative to Freighter
+
+### What passkeys are
+
+A passkey is a WebAuthn credential: an ES256 (secp256r1) keypair created in the device's secure hardware (Touch ID, Face ID, Windows Hello, a security key). The private key never leaves the device, and the browser only releases a signature after the user performs a local gesture. The public key is registered with MergeMint and backs a Soroban smart wallet (see above).
+
+### How `passkey.ts` registers and authenticates
+
+`PasskeyAuth` in `frontend/src/lib/passkey.ts` wraps the browser credentials API. Constructor options (`PasskeyAuthOptions`) are `apiBaseUrl` (default `/api`), and the injectable `fetchImpl`, `credentials` and `hostname` used by tests.
+
+- **`register(userName, displayName)`** fetches a registration challenge from the backend, checks that its `rpId` matches the hostname, calls `navigator.credentials.create()`, posts the attestation to the backend, and returns a `PasskeyRegistrationResult` containing `credentialId` and the backend-issued `walletAddress`.
+- **`signIn(credentialId?)`** fetches an authentication challenge, calls `navigator.credentials.get()`, posts the assertion for server-side verification and returns a `PasskeySignInResult` with the session token and wallet address. Pass `credentialId` to target a specific credential.
+- Failures throw `PasskeyError` with a stable `code` (`unsupported`, `challenge_fetch_failed`, `challenge_mismatch`, `verification_failed`, `cancelled`).
+
+```ts
+import { PasskeyAuth, PasskeyError } from '../lib/passkey';
+
+const passkeys = new PasskeyAuth(); // rpId derived from window.location.hostname
+
+async function signInWithPasskey() {
+  try {
+    return await passkeys.signIn();
+  } catch (err) {
+    if (err instanceof PasskeyError && err.code === 'unsupported') {
+      return signInWithFreighter(); // fall back
+    }
+    throw err;
+  }
+}
+```
+
+### Using passkeys instead of Freighter
+
+Freighter signs with a classic G-account key. A passkey wallet is a C-account, so the app authorizes contract calls with Soroban auth entries rather than transaction signatures, and a relayer pays fees (see the sponsored-transaction flow above). A sensible wiring is:
+
+1. Offer both options in the wallet picker. Show the passkey button only when `PublicKeyCredential` exists, otherwise show Freighter alone.
+2. First-time passkey users call `register()`, returning users call `signIn()`.
+3. Store the returned `walletAddress` where the Freighter public key would be stored and use it as the `contributor`/`creator` argument for calls such as `claim_bounty`. The contract needs no change because it only calls `require_auth` on the address.
+4. Keep the Freighter path as the fallback, since the relayer and wallet factory are not yet implemented in this repo.
+
+### Examples from `passkey.test.ts`
+
+The tests inject mocks instead of touching the browser:
+
+```ts
+const create = vi.fn().mockResolvedValue(makeAttestationCredential());
+const fetchImpl = vi
+  .fn()
+  .mockResolvedValueOnce(jsonResponse(makeChallenge('registration', hostname)))
+  .mockResolvedValueOnce(jsonResponse({ credentialId: 'cred-1', walletAddress: 'GABC' }));
+
+const auth = new PasskeyAuth({
+  hostname,
+  fetchImpl: fetchImpl as unknown as typeof fetch,
+  credentials: { create, get: vi.fn() } as unknown as CredentialsContainer,
+});
+```
+
+Other cases cover `rpId` derived from the hostname, sign-in with a server-issued challenge, rejection of a challenge whose `rpId` does not match, and a typed `unsupported` error when WebAuthn is unavailable.
+
+### Security considerations
+
+- **Phishing resistance.** Credentials are scoped to the `rpId`, so a lookalike domain cannot request a signature from a passkey registered for the real one. This is why `rpId` must come from the hostname and the client rejects mismatched challenges.
+- **Device backup and recovery.** Synced passkeys (iCloud Keychain, Google Password Manager) survive device loss. Hardware-bound keys do not. Encourage users to register a second passkey or keep Freighter as a recovery signer, and note that losing every credential means losing the wallet unless a recovery signer was added.
+- **Server verification.** Never treat a resolved `navigator.credentials.get()` as proof of login. The backend must validate challenge, origin, `rpIdHash` and signature.
+- **Challenges** are server-issued and single-use, and the wallet address always comes from the backend.
+
 ## Frontend Integration (`frontend/src/lib/passkey.ts`)
 
 The frontend `PasskeyAuth` helper must never fabricate security-sensitive values. The following rules apply to any implementation and are enforced by the Vitest suite in `frontend/src/lib/passkey.test.ts`:

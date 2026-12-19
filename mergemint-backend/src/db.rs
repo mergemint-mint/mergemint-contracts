@@ -542,15 +542,33 @@ pub fn set_postgres_pool(db: &SharedDb, pool: sqlx::PgPool) {
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct TokenTotal {
     pub token_address: String,
+    /// Raw amount in the token's smallest unit; divide by `10^decimals` to display.
     pub amount: i128,
+    pub decimals: u32,
+}
+
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct StatusCount {
+    pub status: String,
+    pub count: u64,
+}
+
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct TopContributor {
+    pub address: String,
+    pub completed_bounties: u64,
 }
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct StatsResponse {
     pub open_bounties: u64,
+    pub bounties_by_status: Vec<StatusCount>,
     pub total_paid_out: Vec<TokenTotal>,
     pub active_contributors: u64,
+    pub top_contributors: Vec<TopContributor>,
 }
+
+const TOP_CONTRIBUTORS_LIMIT: usize = 5;
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct LeaderboardEntry {
@@ -610,33 +628,61 @@ pub fn get_stats(db: &SharedDb, ttl: Duration) -> StatsResponse {
         }
     }
 
-    let mut totals = std::collections::BTreeMap::<String, i128>::new();
+    let mut totals = std::collections::BTreeMap::<String, (i128, u32)>::new();
+    let mut statuses = std::collections::BTreeMap::<String, u64>::new();
+    let mut completed_by_contributor = std::collections::HashMap::<String, u64>::new();
     let mut contributors = std::collections::HashSet::new();
-    let mut open_bounties = 0_u64;
     for bounty in &guard.bounties {
-        if bounty.status == "open" {
-            open_bounties += 1;
-        }
+        *statuses.entry(bounty.status.clone()).or_default() += 1;
         if let Some(assignee) = bounty.assignee.as_deref().filter(|value| !value.is_empty()) {
             contributors.insert(assignee.to_string());
+            if bounty.status == "completed" {
+                *completed_by_contributor
+                    .entry(assignee.to_string())
+                    .or_default() += 1;
+            }
         }
         if bounty.status == "completed" {
             if let Some(token) = bounty.reward_token.as_deref() {
-                *totals.entry(token.to_string()).or_default() += bounty.reward;
+                let entry = totals
+                    .entry(token.to_string())
+                    .or_insert((0, bounty.reward_decimals));
+                entry.0 += bounty.reward;
             }
         }
     }
 
+    let mut top_contributors: Vec<TopContributor> = completed_by_contributor
+        .into_iter()
+        .map(|(address, completed_bounties)| TopContributor {
+            address,
+            completed_bounties,
+        })
+        .collect();
+    top_contributors.sort_by(|left, right| {
+        right
+            .completed_bounties
+            .cmp(&left.completed_bounties)
+            .then_with(|| left.address.cmp(&right.address))
+    });
+    top_contributors.truncate(TOP_CONTRIBUTORS_LIMIT);
+
     let data = StatsResponse {
-        open_bounties,
+        open_bounties: statuses.get("open").copied().unwrap_or_default(),
+        bounties_by_status: statuses
+            .into_iter()
+            .map(|(status, count)| StatusCount { status, count })
+            .collect(),
         total_paid_out: totals
             .into_iter()
-            .map(|(token_address, amount)| TokenTotal {
+            .map(|(token_address, (amount, decimals))| TokenTotal {
                 token_address,
                 amount,
+                decimals,
             })
             .collect(),
         active_contributors: contributors.len() as u64,
+        top_contributors,
     };
     guard.stats_cache = Some(StatsCacheEntry {
         data: data.clone(),

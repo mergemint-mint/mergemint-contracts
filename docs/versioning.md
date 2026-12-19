@@ -154,6 +154,32 @@ configuration.
   workflow will use it instead.
 - `NPM_TOKEN` is required for the SDK publish.
 
+## On-chain Contract Upgrades
+
+This section covers upgrading a deployed MergeMint contract, as opposed to bumping the SDK or release version above. The pause flag, admin roles and the planned WASM upgrade option are described in [pause-upgrade-strategy.md](pause-upgrade-strategy.md); storage layout changes are described in [migration.md](migration.md).
+
+> **Note to maintainers:** at the time of writing, Phase 2 (WASM upgrade) in the strategy doc is not started and no `upgrade` entrypoint exists in `src/contract/`. The steps below describe the intended procedure and use the standard Soroban `stellar contract` tooling; adjust them once the upgrade entrypoint lands.
+
+### Safe upgrade steps
+
+1. **Build and hash the candidate WASM.** Build a reproducible release WASM and record its SHA-256. Confirm the `interface-check` CI gate passed so the public ABI is compatible, and that `version()` will match the new `contract` release (see [Contract Version Query](#contract-version-query)).
+2. **Dry-run simulation.** Simulate the upgrade transaction against a fork or testnet copy of the production state (`stellar contract invoke ... --send=no`, or a simulated RPC `simulateTransaction`). Check that the simulation succeeds, the resource and fee estimates are within budget, and `upgrade_compat_tests` pass for the previous storage layout.
+3. **Pause.** Have the admin call `pause` so no mutating entrypoint runs while state is changing. `pause`, `unpause`, `transfer_admin` and `accept_admin` remain callable while paused.
+4. **Admin approval.** Upload the WASM (`stellar contract upload`) and have the admin account (the same one that bootstraps via `init_admin`) sign the upgrade. If the admin is a multisig, collect all required signatures before submission. Record the WASM hash and transaction hash in the release notes.
+5. **Run migrations.** If the release changes storage, call `migrate_legacy_indexes` as admin. It is bounded and idempotent, so repeat the call with the same `max_entries` until it reports nothing left to drain (see [migration.md](migration.md#migrate_legacy_indexes--migrating-legacy-index-blobs)).
+6. **Verify post-upgrade.** Check that `version()` returns the new version, `is_paused()` is `true`, existing bounties read back correctly, status and open-bounty index counts match pre-upgrade values, and the escrow token balance still equals the sum of unpaid rewards ([escrow invariant](escrow-implementation-plan.md#token-balance-invariant)).
+7. **Unpause.** Call `unpause` and run a smoke test (create, claim and cancel a small bounty on a throwaway account).
+
+### Rollback
+
+If the WASM fails validation at any step, keep the contract paused and do not unpause.
+
+- **Before the upgrade is submitted** (failed simulation or hash mismatch): discard the candidate WASM and abort. No on-chain change has occurred.
+- **After the upgrade but before migration**: submit a second upgrade pointing back to the previous WASM hash, which remains installed on the ledger. Re-run the verification checklist.
+- **After a partial or failed migration**: because `migrate_legacy_indexes` is idempotent and does not delete legacy keys until fully drained, roll back the WASM first and re-run the migration after the fix.
+- Announce the incident per [runbook.md](runbook.md), and only call `unpause` once verification passes on the restored WASM.
+
+
 ## Changelog Discipline
 
 Changelog entries are generated from commit messages, so the commit (or squashed
