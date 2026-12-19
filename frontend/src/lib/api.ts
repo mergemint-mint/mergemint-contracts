@@ -309,8 +309,12 @@ export const api = {
   },
   // The leaderboard supports a time-range filter (#1069). `range` is passed
   // through as a query parameter so the backend can scope the rankings.
-  getLeaderboard(range: LeaderboardRange = 'all'): Promise<LeaderboardPage> {
-    return request(`/contributors/leaderboard${toQuery({ range })}`);
+  // `limit` caps the number of entries returned (backend max: 100).
+  getLeaderboard({
+    range = 'all',
+    limit,
+  }: { range?: LeaderboardRange; limit?: number } = {}): Promise<LeaderboardPage> {
+    return request(`/contributors/leaderboard${toQuery({ range, limit })}`);
   },
   /**
    * Fetch platform-wide activity stats for the public /stats page. (#1072)
