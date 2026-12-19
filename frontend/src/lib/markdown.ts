@@ -11,6 +11,8 @@
  *   (`#section`) are permitted.
  */
 
+import DOMPurify from 'dompurify';
+
 const SAFE_URL = /^(https?:\/\/|mailto:|\/(?!\/)|#|\.)/i;
 
 // eslint-disable-next-line no-control-regex
@@ -115,5 +117,9 @@ export function renderMarkdown(markdown: string): string {
   }
 
   closeList();
-  return html.join('\n');
+  return DOMPurify.sanitize(html.join('\n'), {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: ['script', 'iframe', 'style', 'object', 'embed'],
+    FORBID_ATTR: ['style'],
+  });
 }
