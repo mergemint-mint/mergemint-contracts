@@ -18,6 +18,8 @@ wallet. The contract never holds a token balance.
 | 3 | Payout from contract on complete | ✅ Done |
 | 4 | Balance invariant tests | ✅ Done |
 
+For the attack-vector analysis of escrow (creator default, non-delivery, verifier collusion, re-entrancy, front-running) see the [escrow section of the threat model](threat-model.md#escrow-threats-bounty-funds).
+
 ## Phased Plan
 
 ### Phase 1 — Deposit on create (ticket #35) <!-- STATUS: NOT STARTED -->

@@ -489,10 +489,22 @@
             "minimum": 0,
             "type": "integer"
           },
+          "bounties_by_status": {
+            "items": {
+              "$ref": "#/components/schemas/StatusCount"
+            },
+            "type": "array"
+          },
           "open_bounties": {
             "format": "int64",
             "minimum": 0,
             "type": "integer"
+          },
+          "top_contributors": {
+            "items": {
+              "$ref": "#/components/schemas/TopContributor"
+            },
+            "type": "array"
           },
           "total_paid_out": {
             "items": {
@@ -503,8 +515,27 @@
         },
         "required": [
           "open_bounties",
+          "bounties_by_status",
           "total_paid_out",
-          "active_contributors"
+          "active_contributors",
+          "top_contributors"
+        ],
+        "type": "object"
+      },
+      "StatusCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "count"
         ],
         "type": "object"
       },
@@ -547,6 +578,12 @@
       "TokenTotal": {
         "properties": {
           "amount": {
+            "description": "Raw amount in the token's smallest unit; divide by `10^decimals` to display.",
+            "type": "integer"
+          },
+          "decimals": {
+            "format": "int32",
+            "minimum": 0,
             "type": "integer"
           },
           "token_address": {
@@ -555,7 +592,25 @@
         },
         "required": [
           "token_address",
-          "amount"
+          "amount",
+          "decimals"
+        ],
+        "type": "object"
+      },
+      "TopContributor": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "completed_bounties": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "address",
+          "completed_bounties"
         ],
         "type": "object"
       },
