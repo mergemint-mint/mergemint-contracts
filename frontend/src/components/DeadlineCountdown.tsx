@@ -95,7 +95,7 @@ export default function DeadlineCountdown({
   const stateClasses = isExpired
     ? 'text-red-600'
     : isWarning
-      ? 'text-amber-600'
+      ? 'deadline-countdown--warning'
       : 'text-gray-600';
   const motionClasses = prefersReducedMotion
     ? ''

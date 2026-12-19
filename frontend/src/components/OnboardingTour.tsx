@@ -205,6 +205,13 @@ export function OnboardingTour({
         .animate-slide-up {
           animation: slide-up 0.3s ease-out;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-slide-up {
+            animation: none;
+            transform: none;
+            opacity: 1;
+          }
+        }
       `}</style>
     </div>,
     document.body
