@@ -1,36 +1,48 @@
 import React, { useEffect, useState } from 'react';
 
-interface TokenTotal {
-  token: string;
-  total: number;
+interface StatusCount {
+  status: string;
+  count: number;
 }
 
-interface RecentPayout {
-  id: string;
-  recipient: string;
+interface TokenTotal {
+  token_address: string;
   amount: number;
-  token: string;
-  createdAt: string;
+  decimals: number;
+}
+
+interface TopContributor {
+  address: string;
+  completed_bounties: number;
 }
 
 interface StatsResponse {
-  totalBounties: number;
-  totalContributors: number;
-  totalPaidOut: number;
-  totalsPerToken: TokenTotal[];
-  recentPayouts: RecentPayout[];
+  open_bounties: number;
+  bounties_by_status: StatusCount[];
+  total_paid_out: TokenTotal[];
+  active_contributors: number;
+  top_contributors: TopContributor[];
 }
 
 const STATS_ENDPOINT = '/api/stats';
 
-function formatAmount(amount: number): string {
-  return amount.toLocaleString(undefined, { maximumFractionDigits: 7 });
+const STATUS_ORDER = ['open', 'claimed', 'submitted', 'completed', 'cancelled'];
+
+function statusRank(status: string): number {
+  const index = STATUS_ORDER.indexOf(status);
+  return index === -1 ? STATUS_ORDER.length : index;
 }
 
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString();
+function formatCount(value: number): string {
+  return value.toLocaleString();
+}
+
+function formatTokenAmount(amount: number, decimals: number): string {
+  return (amount / 10 ** decimals).toLocaleString(undefined, { maximumFractionDigits: 7 });
+}
+
+function shortenAddress(address: string): string {
+  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
 }
 
 function SkeletonBlock({ width }: { width: string }) {
@@ -46,6 +58,48 @@ function SkeletonBlock({ width }: { width: string }) {
       }}
       aria-hidden="true"
     />
+  );
+}
+
+function StatusBars({ statuses }: { statuses: StatusCount[] }) {
+  const max = Math.max(1, ...statuses.map((entry) => entry.count));
+  return (
+    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.5rem' }}>
+      {statuses.map((entry) => (
+        <li
+          key={entry.status}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '7rem 1fr 4rem',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
+          <span style={{ textTransform: 'capitalize' }}>{entry.status}</span>
+          <span
+            role="img"
+            aria-label={`${entry.status}: ${entry.count}`}
+            style={{
+              display: 'block',
+              height: 12,
+              borderRadius: 4,
+              overflow: 'hidden',
+              background: 'rgba(127, 127, 127, 0.15)',
+            }}
+          >
+            <span
+              style={{
+                display: 'block',
+                height: '100%',
+                width: `${(entry.count / max) * 100}%`,
+                background: '#3b82f6',
+              }}
+            />
+          </span>
+          <span style={{ textAlign: 'right' }}>{formatCount(entry.count)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -82,6 +136,14 @@ export function Stats() {
     };
   }, []);
 
+  const statuses = data
+    ? [...data.bounties_by_status].sort(
+        (left, right) => statusRank(left.status) - statusRank(right.status),
+      )
+    : [];
+  const totalBounties = statuses.reduce((sum, entry) => sum + entry.count, 0);
+  const completedBounties = statuses.find((entry) => entry.status === 'completed')?.count ?? 0;
+
   return (
     <main className="stats-page" style={{ maxWidth: 960, margin: '0 auto', padding: '1.5rem' }}>
       <h1>Platform Stats</h1>
@@ -103,57 +165,78 @@ export function Stats() {
       >
         <div className="stats-card">
           <h2>Total Bounties</h2>
-          <p>{loading ? <SkeletonBlock width="4ch" /> : data?.totalBounties ?? 0}</p>
+          <p>{loading ? <SkeletonBlock width="4ch" /> : formatCount(totalBounties)}</p>
+        </div>
+        <div className="stats-card">
+          <h2>Open</h2>
+          <p>{loading ? <SkeletonBlock width="4ch" /> : formatCount(data?.open_bounties ?? 0)}</p>
+        </div>
+        <div className="stats-card">
+          <h2>Completed</h2>
+          <p>{loading ? <SkeletonBlock width="4ch" /> : formatCount(completedBounties)}</p>
         </div>
         <div className="stats-card">
           <h2>Contributors</h2>
-          <p>{loading ? <SkeletonBlock width="4ch" /> : data?.totalContributors ?? 0}</p>
-        </div>
-        <div className="stats-card">
-          <h2>Total Paid Out</h2>
-          <p>{loading ? <SkeletonBlock width="8ch" /> : formatAmount(data?.totalPaidOut ?? 0)}</p>
+          <p>
+            {loading ? <SkeletonBlock width="4ch" /> : formatCount(data?.active_contributors ?? 0)}
+          </p>
         </div>
       </section>
 
+      <section className="stats-status" style={{ marginBottom: '2rem' }}>
+        <h2>Bounties by Status</h2>
+        {loading ? (
+          <ul>
+            <li><SkeletonBlock width="30ch" /></li>
+            <li><SkeletonBlock width="20ch" /></li>
+          </ul>
+        ) : statuses.length > 0 ? (
+          <StatusBars statuses={statuses} />
+        ) : (
+          <p>No bounties yet.</p>
+        )}
+      </section>
+
       <section className="stats-totals" style={{ marginBottom: '2rem' }}>
-        <h2>Totals per Token</h2>
+        <h2>Reward Volume by Token</h2>
         {loading ? (
           <ul>
             <li><SkeletonBlock width="12ch" /></li>
             <li><SkeletonBlock width="10ch" /></li>
           </ul>
-        ) : data && data.totalsPerToken.length > 0 ? (
+        ) : data && data.total_paid_out.length > 0 ? (
           <ul>
-            {data.totalsPerToken.map((entry) => (
-              <li key={entry.token}>
-                <strong>{entry.token}</strong>: {formatAmount(entry.total)}
+            {data.total_paid_out.map((entry) => (
+              <li key={entry.token_address}>
+                <strong title={entry.token_address}>{shortenAddress(entry.token_address)}</strong>:{' '}
+                {formatTokenAmount(entry.amount, entry.decimals)}
               </li>
             ))}
           </ul>
         ) : (
-          <p>No token totals yet.</p>
+          <p>No completed payouts yet.</p>
         )}
       </section>
 
-      <section className="stats-payouts">
-        <h2>Recent Payouts</h2>
+      <section className="stats-contributors">
+        <h2>Top Contributors</h2>
         {loading ? (
           <ul>
             <li><SkeletonBlock width="20ch" /></li>
             <li><SkeletonBlock width="18ch" /></li>
             <li><SkeletonBlock width="22ch" /></li>
           </ul>
-        ) : data && data.recentPayouts.length > 0 ? (
-          <ul>
-            {data.recentPayouts.map((payout) => (
-              <li key={payout.id}>
-                {formatAmount(payout.amount)} {payout.token} to {payout.recipient} on{' '}
-                {formatDate(payout.createdAt)}
+        ) : data && data.top_contributors.length > 0 ? (
+          <ol>
+            {data.top_contributors.map((entry) => (
+              <li key={entry.address}>
+                <span title={entry.address}>{shortenAddress(entry.address)}</span> —{' '}
+                {formatCount(entry.completed_bounties)} completed
               </li>
             ))}
-          </ul>
+          </ol>
         ) : (
-          <p>No payouts yet.</p>
+          <p>No completed bounties yet.</p>
         )}
       </section>
     </main>

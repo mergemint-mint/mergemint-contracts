@@ -8,6 +8,9 @@ const HORIZON_URL =
 // Covers the base fee plus a small buffer for the create-bounty transaction.
 const ESTIMATED_FEE_XLM = 0.01;
 
+// Background refresh interval while the tab is visible.
+const POLL_INTERVAL_MS = 15_000;
+
 export interface WalletBalanceState {
   /** Raw balance of the selected token (fees already deducted for native XLM). */
   balance: number;
@@ -19,7 +22,8 @@ export interface WalletBalanceState {
   error: string | null;
   /** True when the reward amount exceeds the available balance. */
   insufficient: boolean;
-  refresh: () => void;
+  /** Re-fetches the balance immediately. */
+  refetch: () => void;
 }
 
 interface UseWalletBalanceOptions {
@@ -47,7 +51,7 @@ export function useWalletBalance({
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
 
-  const refresh = useCallback(() => setReloadKey((k) => k + 1), []);
+  const refetch = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
     if (!publicKey) {
@@ -100,6 +104,25 @@ export function useWalletBalance({
     };
   }, [publicKey, tokenCode, tokenIssuer, reloadKey]);
 
+  // Poll every 15 s while the tab is visible, and refetch when it becomes visible again.
+  useEffect(() => {
+    if (!publicKey) return;
+
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') refetch();
+    }, POLL_INTERVAL_MS);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refetch();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [publicKey, refetch]);
+
   const estimatedFee = isNative(tokenCode) ? ESTIMATED_FEE_XLM : 0;
   const balance = Math.max(rawBalance - estimatedFee, 0);
   const insufficient = rewardAmount > 0 && rewardAmount > balance;
@@ -111,6 +134,6 @@ export function useWalletBalance({
     loading,
     error,
     insufficient,
-    refresh,
+    refetch,
   };
 }

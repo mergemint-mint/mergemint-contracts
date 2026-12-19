@@ -290,6 +290,37 @@ async function fetchWithRetry(
 }
 ```
 
+## Backoff configuration
+
+### `useBountyStream` backoff algorithm
+`frontend/src/hooks/useBountyStream.ts` reconnects with capped exponential backoff:
+
+```
+delay = min(initialDelayMs * backoffFactor ** attempt, maxDelayMs)
+```
+
+Defaults: `initialDelayMs = 1000`, `backoffFactor = 2`, `maxDelayMs = 30000`
+(1s, 2s, 4s, 8s, 16s, 30s, 30s…). The attempt counter resets after a successful connection.
+
+### Configuring `pollingIntervalMs` in the SDK
+`watchBounty` (see the JSDoc in [`sdk/src/index.ts`](../sdk/src/index.ts)) accepts a
+polling interval used when SSE is unavailable (option name `pollIntervalMs`, default `5000`):
+
+```typescript
+watchBounty(sdk, bountyId, onChange, { pollIntervalMs: 10_000, debounceMs: 500 });
+```
+
+RPC retries are configured separately via `retry: { attempts, backoffMs }`; the delay
+before retry `n` is `backoffMs * 2 ** n`.
+
+## Failure modes
+
+| Scenario | Symptom | Handling |
+|---|---|---|
+| RPC timeout | request exceeds the timeout | retried per `retry.backoffMs`; after the last attempt the error is passed to the watch callback |
+| 429 rate limit | HTTP 429 from Horizon/RPC | back off (honour `Retry-After` if present) and raise `pollIntervalMs` |
+| Network offline | fetch/SSE connection errors | `useBountyStream` keeps reconnecting with backoff up to `maxDelayMs`; polling resumes when connectivity returns |
+
 ## Notes
 
 - Soroban RPC is the correct endpoint for contract events. Horizon `/effects` does not include Soroban contract event data.

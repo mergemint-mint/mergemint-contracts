@@ -11,6 +11,8 @@ export const REWARD_AMOUNT_REGEX = /^\d+(\.\d{1,7})?$/;
 
 export const CONTRACT_ADDRESS_REGEX = /^C[A-Z2-7]{55}$/;
 
+export const STELLAR_ADDRESS_REGEX = /^G[A-Z2-7]{55}$/;
+
 /**
  * Validates that a reward amount is a positive decimal string with up to 7 decimal places.
  * @param value The reward string input
@@ -33,6 +35,15 @@ export function isValidContractAddress(value: string): boolean {
 }
 
 /**
+ * Validates that a string is a Stellar account address (G… strkey, 56 chars).
+ * @param value The address string input
+ * @returns True if valid, false otherwise
+ */
+export function isValidStellarAddress(value: string): boolean {
+  return STELLAR_ADDRESS_REGEX.test(value.trim());
+}
+
+/**
  * Validates that a description fits within the on-chain UTF-8 String length cap.
  * @param value The description string input
  * @returns True if non-empty and within cap, false otherwise
@@ -40,6 +51,45 @@ export function isValidContractAddress(value: string): boolean {
 export function isValidDescriptionLength(value: string): boolean {
   const trimmed = value.trim();
   return trimmed.length > 0 && trimmed.length <= DESCRIPTION_MAX_LENGTH;
+}
+
+export const METADATA_URI_MAX_LENGTH = 128;
+
+/**
+ * Validates that a contributor metadata URI is an absolute http(s) URL within the length cap.
+ * @param value The metadata URI string input
+ * @returns True if valid, false otherwise
+ */
+export function isValidMetadataUri(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > METADATA_URI_MAX_LENGTH) {
+    return false;
+  }
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns a user-facing error for a contributor metadata URI, or null when valid.
+ * @param value The metadata URI string input
+ * @returns Error message, or null if valid
+ */
+export function validateMetadataUri(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return "Metadata URI is required.";
+  }
+  if (trimmed.length > METADATA_URI_MAX_LENGTH) {
+    return `Metadata URI must be ${METADATA_URI_MAX_LENGTH} characters or less.`;
+  }
+  if (!isValidMetadataUri(trimmed)) {
+    return "Enter a valid http:// or https:// URL.";
+  }
+  return null;
 }
 
 /**
@@ -189,6 +239,47 @@ export function validateMilestonesStep(data: {
         errors.verifiers = `Approval threshold must be between 1 and ${activeVerifiers.length}.`;
       }
     }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+export interface VerifiersStepErrors {
+  verifiers?: string;
+  threshold?: string;
+}
+
+/**
+ * Validates inputs for the Verifiers step: every verifier must be a valid,
+ * unique Stellar address, and the approval threshold must be between 1 and
+ * the number of verifiers (inclusive).
+ * @param data Object containing verifier addresses and the approval threshold
+ * @returns Validation outcome with field-level errors
+ */
+export function validateVerifiersStep(data: { verifiers: string[]; threshold: number }): {
+  valid: boolean;
+  errors: VerifiersStepErrors;
+} {
+  const errors: VerifiersStepErrors = {};
+  const addresses = data.verifiers.map((verifier) => verifier.trim());
+
+  if (addresses.length === 0) {
+    errors.verifiers = "Add at least one verifier.";
+  } else if (addresses.some((address) => !isValidStellarAddress(address))) {
+    errors.verifiers = "Each verifier must be a valid Stellar address starting with G.";
+  } else if (new Set(addresses).size !== addresses.length) {
+    errors.verifiers = "Verifier addresses must be unique.";
+  }
+
+  if (
+    !Number.isInteger(data.threshold) ||
+    data.threshold < 1 ||
+    data.threshold > addresses.length
+  ) {
+    errors.threshold = `Approval threshold must be between 1 and ${addresses.length}.`;
   }
 
   return {
