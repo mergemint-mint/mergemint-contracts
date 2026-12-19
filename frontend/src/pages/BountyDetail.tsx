@@ -14,6 +14,8 @@ import { MilestoneTracker } from '../components/MilestoneTracker';
 import { SubmitWorkModal } from '../components/SubmitWorkModal';
 import { VerifierPanel } from '../components/VerifierPanel';
 import { BountyTimeline } from '../components/BountyTimeline';
+import BountyDescription from '../components/BountyDescription';
+import DeadlineCountdown from '../components/DeadlineCountdown';
 import { useWallet } from '../lib/WalletContext';
 import { CONFIGURED_NETWORK } from '../lib/network';
 import { useTranslation } from '../i18n';
@@ -128,6 +130,16 @@ function BountyDetailInner() {
   const isOpen = bounty.status === 'open';
   const isPaused = Boolean(bounty.paused || bounty.status === 'paused');
 
+  // Context-sensitive action visibility. Unclaim/Complete/Raise Dispute have no
+  // backend endpoint yet, so they render disabled.
+  const isClaimedByMe = bounty.status === 'claimed' && isAssignee;
+  const canClaim = isOpen && !isCreator;
+  const canUnclaim = isClaimedByMe;
+  const canSubmitWork = isClaimedByMe;
+  const canComplete = isCreator && bounty.status === 'submitted';
+  const canRaiseDispute = isAssignee && bounty.status === 'submitted';
+  const showUnavailableNote = canUnclaim || canComplete || canRaiseDispute;
+
   const verifiers = bounty.verifiers ?? [];
   const approvalThreshold = bounty.approvalThreshold ?? 0;
   const showVerifierPanel = verifiers.length > 0 && approvalThreshold > 0;
@@ -145,35 +157,87 @@ function BountyDetailInner() {
         title={t('contract_paused_title')}
         message={t('contract_paused_notice')}
       />
-      <p>{bounty.description}</p>
       <div className="bounty-reward" data-testid="bounty-reward">
         <strong>Reward:</strong> {bounty.reward} XLM
       </div>
+      {bounty.deadline != null && (
+        <div className="bounty-deadline">
+          <strong>Deadline:</strong>{' '}
+          <DeadlineCountdown deadline={bounty.deadline * 1000} />
+        </div>
+      )}
       <div className="bounty-creator">
         <strong>Creator:</strong> {bounty.creator}
       </div>
+      <BountyDescription description={bounty.description} />
       {error && <p role="alert">{error}</p>}
       <MilestoneTracker milestones={bounty.milestones} totalReward={bounty.reward} />
-      <button onClick={handleClaim} disabled={claiming || !isOpen}>
-        {claiming ? t('claiming') : t('claim_bounty')}
-      </button>
-      {isAssignee && (
-        <button
-          type="button"
-          onClick={() => setShowSubmitWork(true)}
-          className="submit-work-open-button"
-        >
-          Submit Work
-        </button>
-      )}
-      {showVerifierPanel && (
-        <VerifierPanel
-          bountyId={bounty.id}
-          verifiers={verifiers}
-          threshold={approvalThreshold}
-          onApproved={fetchBounty}
-        />
-      )}
+      <div className="bounty-assignees">
+        <h2>Assignees</h2>
+        {bounty.assignee ? (
+          <p className="bounty-assignee">{bounty.assignee}</p>
+        ) : (
+          <p className="bounty-assignees-empty">Unassigned</p>
+        )}
+      </div>
+      <div className="bounty-verifiers">
+        <h2>Verifiers</h2>
+        {verifiers.length === 0 ? (
+          <p className="bounty-verifiers-empty">No verifiers assigned.</p>
+        ) : showVerifierPanel ? (
+          <VerifierPanel
+            bountyId={bounty.id}
+            verifiers={verifiers}
+            threshold={approvalThreshold}
+            onApproved={fetchBounty}
+          />
+        ) : (
+          <ul>
+            {verifiers.map((verifier) => (
+              <li key={verifier} className="bounty-verifier">
+                {verifier}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <BountyTimeline bountyId={bounty.id} />
+      <div className="bounty-actions">
+        {canClaim && (
+          <button onClick={handleClaim} disabled={claiming || !address}>
+            {claiming ? t('claiming') : t('claim_bounty')}
+          </button>
+        )}
+        {canUnclaim && (
+          <button type="button" className="unclaim-button" disabled>
+            Unclaim
+          </button>
+        )}
+        {canSubmitWork && (
+          <button
+            type="button"
+            onClick={() => setShowSubmitWork(true)}
+            className="submit-work-open-button"
+          >
+            Submit Work
+          </button>
+        )}
+        {canComplete && (
+          <button type="button" className="complete-button" disabled>
+            Complete
+          </button>
+        )}
+        {canRaiseDispute && (
+          <button type="button" className="raise-dispute-button" disabled>
+            Raise Dispute
+          </button>
+        )}
+        {showUnavailableNote && (
+          <p className="bounty-actions-unavailable">
+            Unclaim, Complete and Raise Dispute are not available yet: the backend has no endpoint for them.
+          </p>
+        )}
+      </div>
       {isOpen && (
         <button
           type="button"
@@ -204,7 +268,6 @@ function BountyDetailInner() {
       {isCreator && bounty.deadline != null && (
         <ExtendDeadline bounty={bounty} network={CONFIGURED_NETWORK} onSuccess={fetchBounty} />
       )}
-      <BountyTimeline bountyId={bounty.id} />
       <div className="bounty-sponsors">
         <h2>Sponsors</h2>
         {sponsors.length === 0 ? (
