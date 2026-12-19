@@ -17,7 +17,7 @@ import { useTranslation } from './i18n';
 
 function Nav() {
   const location = useLocation();
-  const { address, connect, clearError, error } = useWallet();
+  const { address, connect, connectWith, clearError, error } = useWallet();
   const { t } = useTranslation();
 
   // A prior connect() failure otherwise stays visible until the next
@@ -35,7 +35,11 @@ function Nav() {
       <Link to="/my-bounties">{t('nav_my_bounties')}</Link>
       <Link to="/admin">{t('nav_admin')}</Link>
       <Link to="/create" role="button">{t('nav_create_bounty')}</Link>
-      <WalletConnectButton address={address} onConnect={connect} />
+      <WalletConnectButton
+        address={address}
+        onConnect={connect}
+        onConnectWalletConnect={() => connectWith('walletconnect')}
+      />
       {error && (
         <p role="alert" className="wallet-connect-error">
           {error}
