@@ -11,6 +11,8 @@ export const REWARD_AMOUNT_REGEX = /^\d+(\.\d{1,7})?$/;
 
 export const CONTRACT_ADDRESS_REGEX = /^C[A-Z2-7]{55}$/;
 
+export const STELLAR_ADDRESS_REGEX = /^G[A-Z2-7]{55}$/;
+
 /**
  * Validates that a reward amount is a positive decimal string with up to 7 decimal places.
  * @param value The reward string input
@@ -30,6 +32,15 @@ export function isValidRewardAmount(value: string): boolean {
  */
 export function isValidContractAddress(value: string): boolean {
   return CONTRACT_ADDRESS_REGEX.test(value.trim());
+}
+
+/**
+ * Validates that a string is a Stellar account address (G… strkey, 56 chars).
+ * @param value The address string input
+ * @returns True if valid, false otherwise
+ */
+export function isValidStellarAddress(value: string): boolean {
+  return STELLAR_ADDRESS_REGEX.test(value.trim());
 }
 
 /**
@@ -189,6 +200,47 @@ export function validateMilestonesStep(data: {
         errors.verifiers = `Approval threshold must be between 1 and ${activeVerifiers.length}.`;
       }
     }
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+export interface VerifiersStepErrors {
+  verifiers?: string;
+  threshold?: string;
+}
+
+/**
+ * Validates inputs for the Verifiers step: every verifier must be a valid,
+ * unique Stellar address, and the approval threshold must be between 1 and
+ * the number of verifiers (inclusive).
+ * @param data Object containing verifier addresses and the approval threshold
+ * @returns Validation outcome with field-level errors
+ */
+export function validateVerifiersStep(data: { verifiers: string[]; threshold: number }): {
+  valid: boolean;
+  errors: VerifiersStepErrors;
+} {
+  const errors: VerifiersStepErrors = {};
+  const addresses = data.verifiers.map((verifier) => verifier.trim());
+
+  if (addresses.length === 0) {
+    errors.verifiers = "Add at least one verifier.";
+  } else if (addresses.some((address) => !isValidStellarAddress(address))) {
+    errors.verifiers = "Each verifier must be a valid Stellar address starting with G.";
+  } else if (new Set(addresses).size !== addresses.length) {
+    errors.verifiers = "Verifier addresses must be unique.";
+  }
+
+  if (
+    !Number.isInteger(data.threshold) ||
+    data.threshold < 1 ||
+    data.threshold > addresses.length
+  ) {
+    errors.threshold = `Approval threshold must be between 1 and ${addresses.length}.`;
   }
 
   return {
