@@ -66,6 +66,8 @@ export interface UseBountyStreamResult {
   isConnected: boolean;
   /** Error encountered during connection or event handling. */
   error: Event | Error | null;
+  /** Same as `error`; surfaced under a stable name for consumer banners. */
+  streamError: Event | Error | null;
   /** Current reconnection attempt index. */
   reconnectAttempt: number;
   /** Recent wallet-scoped status changes, newest first. Empty unless `walletAddress` is set. */
@@ -114,7 +116,7 @@ export function useBountyStream(
     setBounties,
     filterStatus = 'all',
     enabled = true,
-    initialDelayMs = 1000,
+    initialDelayMs = 2000,
     maxDelayMs = 30000,
     backoffFactor = 2,
     highlightDurationMs = 2500,
@@ -321,10 +323,25 @@ export function useBountyStream(
       es.addEventListener('message', onMessage);
     };
 
+    // When the tab regains visibility, skip any pending backoff wait and reconnect now.
+    const handleVisibilityChange = () => {
+      if (!isSubscribed || document.visibilityState !== 'visible') return;
+      if (reconnectTimerRef.current === null) return;
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+      connect();
+    };
+
     connect();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
       isSubscribed = false;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
@@ -356,6 +373,7 @@ export function useBountyStream(
     isHighlighted,
     isConnected,
     error,
+    streamError: error,
     reconnectAttempt,
     events,
   };
