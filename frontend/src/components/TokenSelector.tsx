@@ -9,6 +9,8 @@ interface TokenSelectorProps {
   walletAddress: string | null;
   /** Called when the user picks a different token. */
   onChange: (tokenAddress: string) => void;
+  /** Called with the full allowlist once it loads (e.g. so a parent can read token decimals). */
+  onTokensLoaded?: (tokens: RewardToken[]) => void;
   /** Extra CSS class names to pass through. */
   className?: string;
   disabled?: boolean;
@@ -29,6 +31,7 @@ export function TokenSelector({
   value,
   walletAddress,
   onChange,
+  onTokensLoaded,
   className,
   disabled = false,
 }: TokenSelectorProps) {
@@ -48,6 +51,7 @@ export function TokenSelector({
         setTokens(
           list.map((t) => ({ ...t, balance: null, balanceLoading: Boolean(walletAddress) })),
         );
+        onTokensLoaded?.(list);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
