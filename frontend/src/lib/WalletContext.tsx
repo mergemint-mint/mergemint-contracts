@@ -130,3 +130,8 @@ export function useWallet(): WalletState {
   }
   return ctx;
 }
+
+/** Connected wallet address, or null when no wallet is connected or no WalletProvider is mounted. */
+export function useOptionalWalletAddress(): string | null {
+  return useContext(WalletContext)?.address ?? null;
+}
