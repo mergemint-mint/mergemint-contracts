@@ -2244,4 +2244,14 @@ impl MergeMintContract {
 
         events::emit_bounty_archived(&env, &bounty_id);
     }
+
+    /// Archive a finished bounty through the admin-only entrypoint.
+    ///
+    /// Only the configured contract admin may call this; the caller must be
+    /// authenticated with `admin.require_auth()`. The archive rules and
+    /// grace-period checks are identical to `archive_bounty` (#1390).
+    pub fn admin_archive_bounty(env: Env, admin: Address, bounty_id: BountyId) {
+        require_admin(&env, &admin);
+        Self::archive_bounty(env, bounty_id);
+    }
 }
