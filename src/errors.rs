@@ -75,6 +75,7 @@ pub enum ContractError {
     OwnerCannotBeCreator,
     /// `cancel_bounty_ownership_transfer` called with no pending transfer (#1193).
     NoPendingOwner,
+    DescriptionTooLong,
     /// A state-mutating entrypoint was called while the admin has the
     /// contract paused.
     ContractPaused,
@@ -159,6 +160,7 @@ pub const fn message(e: ContractError) -> &'static str {
         ContractError::OwnerCannotBeAssignee => "new owner cannot be an assignee of the bounty",
         ContractError::OwnerCannotBeCreator => "new owner cannot be the current creator",
         ContractError::NoPendingOwner => "no pending ownership transfer for this bounty",
+        ContractError::DescriptionTooLong => "description exceeds maximum length",
         ContractError::ContractPaused => "contract is paused",
     }
 }

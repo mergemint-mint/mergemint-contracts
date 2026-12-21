@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/mergemint-mint/mergemint-contracts/compare/sdk-v0.1.1...sdk-v0.1.2) (2026-12-17)
+
+
+### Fixed
+
+* start stricter TypeScript compiler options ([#1467](https://github.com/mergemint-mint/mergemint-contracts/issues/1467)) ([d1b5fdd](https://github.com/mergemint-mint/mergemint-contracts/commit/d1b5fddf67821d7de661e527d0268b2129e07ee6))
+
 ## [0.1.1](https://github.com/mergemint-mint/mergemint-contracts/compare/sdk-v0.1.0...sdk-v0.1.1) (2026-11-30)
 
 

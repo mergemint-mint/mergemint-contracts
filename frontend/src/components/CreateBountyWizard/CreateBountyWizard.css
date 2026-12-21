@@ -147,6 +147,20 @@
   margin-bottom: 8px;
 }
 
+.wizard-split-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--mm-border);
+  overflow: hidden;
+}
+
+.wizard-split-bar-fill {
+  height: 100%;
+  background: var(--mm-fg);
+  transition: width 0.2s ease;
+}
+
 .wizard-summary-card {
   background: var(--mm-bg-subtle);
   border: 1px solid var(--mm-border);
@@ -174,4 +188,16 @@
   text-align: right;
   max-width: 60%;
   word-break: break-word;
+}
+
+.wizard-field-hint {
+  display: block;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.wizard-field-warning {
+  display: block;
+  color: #b45309;
+  font-size: 0.875rem;
 }
