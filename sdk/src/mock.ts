@@ -119,7 +119,7 @@ export class MockMergeMint {
       return this.mockSimulateResult();
     }
 
-    return `AAAAAQAAAAABAAAAB==`;
+    return bountyId;
   }
 
   async claimBounty(
