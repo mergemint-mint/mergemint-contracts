@@ -2252,6 +2252,25 @@ impl MergeMintContract {
         events::emit_bounty_archived(&env, &bounty_id);
     }
 
+    /// Complete several milestones in one atomic invocation (#1398).
+    ///
+    /// A failure in any milestone rolls back the whole batch. At most 10
+    /// milestones may be completed per call to stay within the CPU budget.
+    pub fn batch_complete_milestones(
+        env: Env,
+        creator: Address,
+        bounty_id: BountyId,
+        milestone_indexes: Vec<u32>,
+    ) {
+        creator.require_auth();
+        if milestone_indexes.len() > 10 {
+            fail(ContractError::InvalidMilestoneIndex);
+        }
+        for index in milestone_indexes.iter() {
+            Self::complete_milestone(env.clone(), creator.clone(), bounty_id.clone(), index);
+        }
+    }
+
     /// Update a bounty's title and description.
     ///
     /// Creator-only: the caller must be authenticated with
