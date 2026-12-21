@@ -2271,6 +2271,36 @@ impl MergeMintContract {
         }
     }
 
+    /// Update a bounty's title and description.
+    ///
+    /// Creator-only: the caller must be authenticated with
+    /// `creator.require_auth()` and must match the bounty's creator (#1395).
+    pub fn update_bounty_metadata(
+        env: Env,
+        creator: Address,
+        bounty_id: BountyId,
+        title: Symbol,
+        description: String,
+    ) {
+        creator.require_auth();
+        require_not_paused(&env);
+
+        let bounty = match storage::get_bounty(&env, &bounty_id) {
+            Some(b) => b,
+            None => fail(ContractError::BountyNotFound),
+        };
+        if bounty.creator != creator {
+            fail(ContractError::NotBountyCreator);
+        }
+
+        storage::store_bounty_meta(
+            &env,
+            &bounty_id,
+            &BountyMeta { title, description },
+        );
+        events::emit_bounty_metadata_updated(&env, &bounty_id, &creator);
+    }
+
     /// Archive a finished bounty through the admin-only entrypoint.
     ///
     /// Only the configured contract admin may call this; the caller must be

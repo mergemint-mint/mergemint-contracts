@@ -198,6 +198,14 @@ pub fn emit_bounty_archived(env: &Env, bounty_id: &BountyId) {
     env.events().publish((topic,), bounty_id.clone());
 }
 
+/// Emit a `bounty_metadata_updated` event whenever a creator updates a
+/// bounty's title or description (#1395).
+pub fn emit_bounty_metadata_updated(env: &Env, bounty_id: &BountyId, creator: &Address) {
+    let topic = Symbol::new(env, "bounty_metadata_updated");
+    env.events()
+        .publish((topic, creator.clone()), bounty_id.clone());
+}
+
 pub fn emit_reputation_changed(
     env: &Env,
     contributor: &Address,
