@@ -7,6 +7,19 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.2.0](https://github.com/mergemint-mint/mergemint-contracts/compare/contract-v1.1.1...contract-v1.2.0) (2026-12-21)
+
+
+### Added
+
+* **archive:** add admin-only archive_bounty entrypoint ([1949363](https://github.com/mergemint-mint/mergemint-contracts/commit/1949363ef64b1fb16a44e744a5e8df33055cd768))
+* **archive:** add admin-only archive_bounty entrypoint (Closes [#1390](https://github.com/mergemint-mint/mergemint-contracts/issues/1390), Closes [#1389](https://github.com/mergemint-mint/mergemint-contracts/issues/1389), Closes [#1382](https://github.com/mergemint-mint/mergemint-contracts/issues/1382), Closes [#1381](https://github.com/mergemint-mint/mergemint-contracts/issues/1381)) ([7e770a4](https://github.com/mergemint-mint/mergemint-contracts/commit/7e770a4c3f5db358cbd9e67bbac112dd337a59d2))
+
+
+### Fixed
+
+* done ([97c6572](https://github.com/mergemint-mint/mergemint-contracts/commit/97c6572c7ddae96d6d00d002d2cc1068b8147679))
+
 ## [1.1.1](https://github.com/mergemint-mint/mergemint-contracts/compare/contract-v1.1.0...contract-v1.1.1) (2026-12-17)
 
 
