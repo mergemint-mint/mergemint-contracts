@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@fontsource/inter": "^5.3.0",
+    "@fontsource/inter": "^5.3.2",
     "@playwright/test": "^1.66.0",
     "@size-limit/file": "^11.1.6",
     "@storybook/addon-a11y": "^11.0.5",
