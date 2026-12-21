@@ -1,5 +1,5 @@
 ﻿# Security Policy
-
+............
 ## Reporting a Vulnerability
 
 Please do not disclose security vulnerabilities through public GitHub issues or pull requests.
