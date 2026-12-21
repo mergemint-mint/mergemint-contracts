@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0](https://github.com/mergemint-mint/mergemint-contracts/compare/sdk-v0.1.2...sdk-v0.2.0) (2026-12-21)
+
+
+### Added
+
+* **sdk:** add pauseContract and unpauseContract methods ([2f18ef5](https://github.com/mergemint-mint/mergemint-contracts/commit/2f18ef5965adcedcd8f4480ae430c6c245fb303b))
+* **sdk:** add pauseContract and unpauseContract methods ([2f7b337](https://github.com/mergemint-mint/mergemint-contracts/commit/2f7b337be45effd3e397ea3c3ad186a1145401b2))
+
+
+### Fixed
+
+* **sdk:** return generated bounty id from mock createBounty ([c325f3e](https://github.com/mergemint-mint/mergemint-contracts/commit/c325f3e9ddf120843ebe105bcf8bcf508464c90d))
+* **sdk:** return generated bounty id from mock createBounty (Closes [#1386](https://github.com/mergemint-mint/mergemint-contracts/issues/1386), [#1385](https://github.com/mergemint-mint/mergemint-contracts/issues/1385), [#1379](https://github.com/mergemint-mint/mergemint-contracts/issues/1379), [#1377](https://github.com/mergemint-mint/mergemint-contracts/issues/1377)) ([8d96e8b](https://github.com/mergemint-mint/mergemint-contracts/commit/8d96e8b9c03d6c32c3e9f04916ee720a47efcd65))
+
 ## [0.1.2](https://github.com/mergemint-mint/mergemint-contracts/compare/sdk-v0.1.1...sdk-v0.1.2) (2026-12-17)
 
 
