@@ -7,13 +7,17 @@ import React, {
   useState,
 } from 'react';
 import { isFreighterInstalled, requestAccess } from './wallet';
+import {
+  connectWalletConnect,
+  disconnectWalletConnect,
+  restoreWalletConnect,
+} from './walletconnect';
 import { mapErrorMessage } from '../utils/format';
 
 /** Only the wallet *type* (never keys or secrets) is persisted. */
 export const WALLET_TYPE_STORAGE_KEY = 'mm_wallet_type';
 
-/** Currently the only supported wallet. Extend as more wallets are added. */
-export type WalletType = 'freighter';
+export type WalletType = 'freighter' | 'walletconnect';
 
 interface WalletState {
   address: string | null;
@@ -22,6 +26,7 @@ interface WalletState {
   restoring: boolean;
   error: string | null;
   connect: () => Promise<void>;
+  connectWith: (walletType: WalletType) => Promise<void>;
   disconnect: () => void;
   clearError: () => void;
 }
@@ -45,7 +50,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     async function restore() {
       setRestoring(true);
       try {
-        // Only freighter is currently supported.
         if (stored === 'freighter') {
           const installed = await isFreighterInstalled();
           if (!installed) {
@@ -55,6 +59,15 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           if (!cancelled) {
             setAddress(publicKey);
             setWalletType('freighter');
+          }
+        } else if (stored === 'walletconnect') {
+          const publicKey = await restoreWalletConnect();
+          if (!publicKey) {
+            throw new Error('No WalletConnect session to restore');
+          }
+          if (!cancelled) {
+            setAddress(publicKey);
+            setWalletType('walletconnect');
           }
         }
       } catch {
@@ -81,18 +94,24 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const clearError = useCallback(() => setError(null), []);
 
-  const connect = useCallback(async () => {
+  /** Explicit wallet choice. Never pass a DOM event here; use `connect` for the default. */
+  const connectWith = useCallback(async (selected: WalletType) => {
     setError(null);
     setConnecting(true);
     try {
-      const installed = await isFreighterInstalled();
-      if (!installed) {
-        throw new Error('Freighter extension is not installed');
+      let publicKey: string;
+      if (selected === 'freighter') {
+        const installed = await isFreighterInstalled();
+        if (!installed) {
+          throw new Error('Freighter extension is not installed');
+        }
+        publicKey = await requestAccess();
+      } else {
+        publicKey = await connectWalletConnect();
       }
-      const publicKey = await requestAccess();
       setAddress(publicKey);
-      setWalletType('freighter');
-      localStorage.setItem(WALLET_TYPE_STORAGE_KEY, 'freighter');
+      setWalletType(selected);
+      localStorage.setItem(WALLET_TYPE_STORAGE_KEY, selected);
     } catch (err) {
       setError(mapErrorMessage(err instanceof Error ? err.message : String(err)));
     } finally {
@@ -100,7 +119,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const connect = useCallback(() => connectWith('freighter'), [connectWith]);
+
+  /** Clears both Freighter (stateless, key-only) and WalletConnect (session) state. */
   const disconnect = useCallback(() => {
+    disconnectWalletConnect().catch(() => {
+      // Session teardown is best-effort; local state is cleared regardless.
+    });
     setAddress(null);
     setWalletType(null);
     localStorage.removeItem(WALLET_TYPE_STORAGE_KEY);
@@ -114,10 +139,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       restoring,
       error,
       connect,
+      connectWith,
       disconnect,
       clearError,
     }),
-    [address, walletType, connecting, restoring, error, connect, disconnect, clearError]
+    [address, walletType, connecting, restoring, error, connect, connectWith, disconnect, clearError]
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
@@ -129,4 +155,9 @@ export function useWallet(): WalletState {
     throw new Error('useWallet must be used within a WalletProvider');
   }
   return ctx;
+}
+
+/** Connected wallet address, or null when no wallet is connected or no WalletProvider is mounted. */
+export function useOptionalWalletAddress(): string | null {
+  return useContext(WalletContext)?.address ?? null;
 }

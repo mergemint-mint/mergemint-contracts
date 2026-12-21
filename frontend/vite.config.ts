@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => ({
       reporter: ['text-summary', 'lcov'],
       include: ['src/**'],
       reportOnFailure: true,
+      thresholds: { lines: 80, branches: 75 },
     },
   },
 }) as any);

@@ -1,29 +1,53 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark';
+export type ThemePreference = Theme | 'system';
+
+const STORAGE_KEY = 'mm_theme';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+const readStoredPreference = (): ThemePreference => {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored === 'light' || stored === 'dark' ? stored : 'system';
+  } catch {
+    return 'system';
+  }
+};
+
+const readSystemTheme = (): Theme =>
+  window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    // Check localStorage first
-    const stored = localStorage.getItem('theme') as Theme | null;
-    if (stored) return stored;
-
-    // Fall back to system preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
-  });
+  const [preference, setPreference] = useState<ThemePreference>(readStoredPreference);
+  const [systemTheme, setSystemTheme] = useState<Theme>(readSystemTheme);
 
   useEffect(() => {
-    // Apply theme to document
+    const mql = window.matchMedia(DARK_QUERY);
+    const onChange = (event: MediaQueryListEvent) =>
+      setSystemTheme(event.matches ? 'dark' : 'light');
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  const theme: Theme = preference === 'system' ? systemTheme : preference;
+
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  };
+  const setTheme = useCallback((next: ThemePreference) => {
+    setPreference(next);
+    try {
+      if (next === 'system') {
+        localStorage.removeItem(STORAGE_KEY);
+      } else {
+        localStorage.setItem(STORAGE_KEY, next);
+      }
+    } catch {
+      // Storage unavailable (e.g. privacy mode): override still applies for this session.
+    }
+  }, []);
 
-  return { theme, toggleTheme };
+  return { theme, setTheme, systemTheme };
 }

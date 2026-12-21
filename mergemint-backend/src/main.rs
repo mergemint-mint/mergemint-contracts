@@ -131,6 +131,8 @@ mod db;
 mod deadline_reminders;
 mod events;
 mod indexer_runtime;
+#[path = "middleware/mod.rs"]
+mod http_middleware;
 mod metrics;
 mod notifications;
 mod rate_limit;
@@ -578,6 +580,8 @@ async fn main() {
         // stores it in the request extensions and span, emits one structured
         // log line per request and echoes the trace ID back on the response.
         .layer(middleware::from_fn(structured_request_logging))
+        // ── CORS origin allowlist (#1442) ──────────────────────────────────
+        .layer(middleware::from_fn(http_middleware::cors_allowlist::cors_allowlist))
         .layer(
             TraceLayer::new_for_http().make_span_with(|request: &Request<Body>| {
                 let trace_id = request

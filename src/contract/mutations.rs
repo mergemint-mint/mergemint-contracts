@@ -12,6 +12,9 @@ const MIN_REWARD_AMOUNT: i128 = 100;
 /// tags (or duplicates) after creation than it could at creation time.
 const MAX_TAGS: u32 = 5;
 
+/// Maximum byte length of a bounty description (#1444).
+pub(crate) const MAX_DESCRIPTION_LEN: u32 = 1024;
+
 /// Validate a tag list: reject more than `MAX_TAGS` entries, reject
 /// duplicates, and reject any tag not on the allow-list (via
 /// `symbols::validate_symbol_or_fail`).
@@ -402,6 +405,10 @@ impl MergeMintContract {
 
         if reward_amount < storage::get_min_reward(&env, &reward_token) {
             fail(ContractError::RewardBelowMinimum);
+        }
+
+        if description.len() > MAX_DESCRIPTION_LEN {
+            fail(ContractError::DescriptionTooLong);
         }
 
         validate_tags(&env, &tags);
@@ -2262,5 +2269,15 @@ impl MergeMintContract {
         for index in milestone_indexes.iter() {
             Self::complete_milestone(env.clone(), creator.clone(), bounty_id.clone(), index);
         }
+    }
+
+    /// Archive a finished bounty through the admin-only entrypoint.
+    ///
+    /// Only the configured contract admin may call this; the caller must be
+    /// authenticated with `admin.require_auth()`. The archive rules and
+    /// grace-period checks are identical to `archive_bounty` (#1390).
+    pub fn admin_archive_bounty(env: Env, admin: Address, bounty_id: BountyId) {
+        require_admin(&env, &admin);
+        Self::archive_bounty(env, bounty_id);
     }
 }

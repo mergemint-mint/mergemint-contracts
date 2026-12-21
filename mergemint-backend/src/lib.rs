@@ -8,6 +8,7 @@ pub mod deadline_reminders;
 pub mod events;
 pub mod indexer;
 pub mod logging;
+pub mod middleware;
 pub mod notifications;
 pub mod openapi;
 pub mod rate_limit;

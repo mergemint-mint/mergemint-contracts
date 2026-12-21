@@ -291,6 +291,24 @@ sequenceDiagram
 
 ---
 
+## Escrow threats (bounty funds)
+
+Scope: the token flows in `create_bounty`, `complete_bounty`, `approve_completion`, `cancel_bounty`, `expire_bounty` and dispute resolution in `src/contract/mutations.rs`. Rollout status of the escrow phases is tracked in [escrow-implementation-plan.md](escrow-implementation-plan.md). Likelihood and impact use Low / Medium / High.
+
+| ID | Threat | Impact | Likelihood | Existing mitigations | Recommended improvements |
+|---|---|---|---|---|---|
+| **E-1** | **Creator default.** The creator funds a bounty, then cancels or lets it lapse after the assignee has done the work, or never funds it at all. | High: contributor loses effort. | Medium | Rewards are held by the contract and paid out from escrow, not by the creator at completion. Cancelling after a claim is gated, and `refund_escrow` returns funds only when no payout is owed. Disputes can be raised and resolved by the admin. | Enforce deposit-on-create (Phase 1) so an unfunded bounty cannot exist. Block creator cancel once work is submitted unless a dispute is resolved. Add an invariant test that cancel after submit cannot refund. |
+| **E-2** | **Assignee non-delivery.** An assignee claims a bounty and never delivers, blocking others and stalling funds. | Medium: bounty is locked for the claim period. | High | Claims are exclusive and time-bounded; `expire_bounty` lets the bounty return to the pool; reward is not released without verifier approval. | Keep claim expiry short and configurable; consider a stake or reputation penalty for repeated expired claims; document the expected claim window in the SDK. |
+| **E-3** | **Verifier collusion.** The verifier approves incomplete work in collusion with the assignee, or withholds approval from a legitimate assignee in collusion with the creator. | High: funds paid out wrongly or locked. | Low to Medium | The verifier can only release funds to registered `bounty.assignees`, never redirect them (C-E4). Approval is auth-gated. Appeals and admin `resolve_dispute` give a recourse path. | Require a verifier distinct from the creator and from every assignee; support multi-verifier or threshold approval; emit verifier identity in events for off-chain audit; rate-limit appeals. |
+| **E-4** | **Re-entrancy.** A malicious token or callee re-enters the contract during a payout to drain escrow. | High if possible | Not applicable on Soroban | Soroban forbids contract re-entry: a contract that is already on the call stack cannot be invoked again, so a token callback cannot call back into MergeMint. State changes are also applied before the external transfer so a failed transfer reverts the whole transaction. | Keep the checks-effects-interactions ordering in new code; restrict reward tokens to an allow-list of audited SEP-41 tokens; re-evaluate if Soroban ever relaxes re-entry. |
+| **E-5** | **Front-running `complete_bounty`.** An attacker observes a pending completion and submits their own transaction first, e.g. a creator `cancel_bounty` to take the refund, a competing claim, or a verifier swap. | Medium | Low | `complete_bounty` requires the verifier's signature, so an outsider cannot complete or redirect the payout. Payout destinations are fixed in `bounty.assignees`. Status is checked and transitions are one-way, so the loser of the race simply fails. Ledger-ordered execution gives no outcome-changing ordering to third parties without the needed auth. | Reject creator cancel and ownership transfer once a bounty is `Submitted`; keep status guards in `mutation_guard_tests.rs` covering each pair of racing calls; document that a creator race cancel is resolved by status guard, not by timing. |
+
+### Notes
+
+- Most funds-at-risk threats collapse to whether the contract holds the reward (Phase 1). Until deposit-on-create is enforced, E-1 is not fully mitigated, and the P0 row in the remediation table below applies.
+- Pause (`pause`) is the emergency control for any of the above if exploitation is observed; see [pause-upgrade-strategy.md](pause-upgrade-strategy.md).
+
+
 ## 6. Prioritised remediation
 
 | Priority | Threats | Action |
