@@ -856,6 +856,20 @@ export class MergeMintSDK {
     return this.buildTransaction("submit_work", args, sourceAccount);
   }
 
+  /**
+   * Pause the bounty contract (admin-only).
+   */
+  async pauseContract(sourceAccount: string): Promise<string> {
+    return this.buildTransaction("pause", [], sourceAccount);
+  }
+
+  /**
+   * Unpause the bounty contract (admin-only).
+   */
+  async unpauseContract(sourceAccount: string): Promise<string> {
+    return this.buildTransaction("unpause", [], sourceAccount);
+  }
+
   // === #922 Transaction submission with fee-bump retry
 
   /**
