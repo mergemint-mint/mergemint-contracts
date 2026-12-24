@@ -7,6 +7,13 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.0](https://github.com/mergemint-mint/mergemint-contracts/compare/contract-v1.2.0...contract-v1.3.0) (2026-12-24)
+
+
+### Added
+
+* **milestones:** add atomic batch_complete_milestones ([cca6b4d](https://github.com/mergemint-mint/mergemint-contracts/commit/cca6b4d50f3727f88e1873cbec7d4cb4f5731ecf))
+
 ## [1.2.0](https://github.com/mergemint-mint/mergemint-contracts/compare/contract-v1.1.1...contract-v1.2.0) (2026-12-21)
 
 
